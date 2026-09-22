@@ -35,30 +35,34 @@ function RemoteCursor({ cursor }: RemoteCursorProps) {
         willChange: "left, top", // Optimize for animations
       }}
     >
-      {/* Windows XP style cursor */}
       <svg
-        width="24"
+        width="18"
         height="24"
-        viewBox="0 0 24 24"
+        viewBox="0 0 18 24"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
+        style={{ filter: "drop-shadow(1px 1px 0 rgba(0,0,0,0.35))" }}
       >
         <path
-          d="M1 1L11 11L7 17L9 19L13 13L21 21V1H1Z"
+          d="M1 1L1 20L5.7 15.2L8.6 22L11.1 20.9L8.2 14.1L14.8 14.1L1 1Z"
+          fill="black"
+        />
+        <path
+          d="M2.2 2.6L2.2 17.1L5.9 13.2L8.7 19.8L10 19.2L7.2 12.6L12.7 12.6L2.2 2.6Z"
           fill="white"
-          stroke={cursor.color}
-          strokeWidth="1.5"
+          stroke="black"
+          strokeWidth="0.5"
         />
       </svg>
 
-      {/* Username tooltip */}
       <div
-        className="absolute whitespace-nowrap px-2 py-1 rounded text-xs font-bold shadow-md select-none"
+        className="absolute whitespace-nowrap px-2 py-1 text-xs font-bold shadow-md select-none"
         style={{
           backgroundColor: cursor.color,
           color: "#FFFFFF",
-          left: "15px",
-          top: "5px",
+          left: "14px",
+          top: "4px",
+          border: "1px solid rgba(0, 0, 0, 0.35)",
         }}
       >
         {cursor.displayName}

@@ -1,14 +1,29 @@
 .taskbar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 30px;
-  background: linear-gradient(to bottom, #245edc 0%, #245edc 4%, #2055c8 6%, #1c4ab8 10%, #183fa2 13%, #14358e 16%, #122e7d 20%, #0f286c 23%, #0d225b 28%, #0b1c4a 34%, #0a173a 41%, #08122b 50%, #070f23 59%, #060c1c 66%, #050915 73%, #04070e 80%, #030508 88%, #020304 95%, #020304 100%);
-  display: flex;
-  justify-content: space-between;
+  position: relative;
   z-index: 1000;
-  box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.4);
+  display: flex;
+  height: 30px;
+  width: 100%;
+  flex: 0 0 30px;
+  background: linear-gradient(
+    to bottom,
+    #1f2f86 0,
+    #3165c4 3%,
+    #3682e5 6%,
+    #4490e6 10%,
+    #3883e5 12%,
+    #2b71e0 15%,
+    #2663da 18%,
+    #235bd6 20%,
+    #2258d5 23%,
+    #2157d6 38%,
+    #245ddb 54%,
+    #2562df 86%,
+    #245fdc 89%,
+    #2158d4 92%,
+    #1d4ec0 95%,
+    #1941a5 98%
+  );
 }
 
 .taskbar-left,
@@ -18,77 +33,118 @@
   height: 100%;
 }
 
+.taskbar-left {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  background: transparent;
+}
+
 .start-button {
   height: 100%;
-  width: auto;
+  margin-right: 10px;
   cursor: pointer;
-  margin-right: 5px;
+}
+
+.start-button:hover {
+  filter: brightness(1.04);
 }
 
 .start-menu-wrapper {
   position: absolute;
-  bottom: 30px;
+  bottom: 100%;
   left: 0;
   z-index: 1001;
 }
 
 .taskbar-windows {
   display: flex;
-  height: 100%;
+  flex: 1;
   align-items: center;
+  height: 100%;
+  overflow: hidden;
+  min-width: 0;
+  background: transparent;
 }
 
 .taskbar-window {
+  position: relative;
   display: flex;
   align-items: center;
-  height: 24px;
-  min-width: 60px;
+  flex: 1 1 0;
   max-width: 160px;
-  margin: 0 2px;
+  height: 22px;
+  margin-top: 2px;
+  margin-right: 3px;
   padding: 0 8px;
-  border: 1px solid #0d3588;
   border-radius: 2px;
-  font-size: 11px;
-  color: white;
+  color: #fff;
+  background-color: #3c81f3;
+  box-shadow:
+    inset -1px 0 rgba(0, 0, 0, 0.3),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.2);
   cursor: pointer;
-  background: linear-gradient(to bottom, #4992fd, #205ddb 50%, #1550ca);
-  box-shadow: inset 0 1px 0 #579aff;
-  white-space: nowrap;
 }
 
 .taskbar-window:hover {
-  background: linear-gradient(to bottom, #5da2ff, #2a73f0 50%, #2067e2);
+  background-color: #53a3ff;
 }
 
 .taskbar-window.focused {
-  background: linear-gradient(to top, #fca731, #fddb75);
-  border-color: #b7791f;
-  color: black;
-  box-shadow: inset 0 1px 0 #ffe59a;
+  background-color: #1e52b7;
+  box-shadow:
+    inset 0 0 1px 1px rgba(0, 0, 0, 0.2),
+    inset 1px 0 1px rgba(0, 0, 0, 0.7);
+}
+
+.taskbar-window.focused:hover {
+  background-color: #3576f3;
 }
 
 .taskbar-window img {
-  margin-right: 5px;
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
 }
 
 .taskbar-window-text {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
 }
 
 .taskbar-right {
-  background: linear-gradient(to left, #106fde, #1682ff 150px);
-  border-left: 1px solid #083783;
-  box-shadow: inset 1px 0 1px #238dff;
-  padding: 0 6px;
+  flex-shrink: 0;
+  margin-left: 10px;
+  padding: 0 10px;
+  border-left: 1px solid #1042af;
+  background: linear-gradient(
+    to bottom,
+    #0c59b9 1%,
+    #139ee9 6%,
+    #18b5f2 10%,
+    #139beb 14%,
+    #1290e8 19%,
+    #0d8dea 63%,
+    #0d9ff1 81%,
+    #0f9eed 88%,
+    #119be9 91%,
+    #1392e2 94%,
+    #137ed7 97%,
+    #095bc9 100%
+  );
+  box-shadow: inset 1px 0 1px #18bbff;
 }
 
 .taskbar-right img {
-  margin: 0 3px;
+  width: 16px;
+  height: 16px;
+  margin: 0 4px;
 }
 
 .time {
-  color: white;
+  margin-left: 6px;
+  color: #fff;
   font-size: 11px;
-  padding: 0 5px;
 }

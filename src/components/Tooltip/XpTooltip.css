@@ -1,0 +1,132 @@
+.xp-tooltip {
+  position: absolute;
+  display: block;
+  z-index: 100;
+  filter: drop-shadow(2px 2px 1px rgba(0, 0, 0, 0.4));
+  --xp-tooltip-arrow-left: 220px;
+}
+
+.xp-tooltip__container {
+  position: relative;
+  min-width: 250px;
+  border: 1px solid #000;
+  border-radius: 7px;
+  padding: 6px 28px 10px 10px;
+  background: #ffffe1;
+  color: #000;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.xp-tooltip__container::before {
+  content: "";
+  position: absolute;
+  left: var(--xp-tooltip-arrow-left);
+  width: 0;
+  height: 0;
+  border-style: solid;
+}
+
+.xp-tooltip__container::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--xp-tooltip-arrow-left) + 1px);
+  width: 0;
+  height: 0;
+  border-style: solid;
+}
+
+.xp-tooltip[data-placement="top"] .xp-tooltip__container::before {
+  bottom: -19px;
+  border-width: 0 19px 19px 0;
+  border-color: transparent #000 transparent transparent;
+}
+
+.xp-tooltip[data-placement="top"] .xp-tooltip__container::after {
+  bottom: -17px;
+  border-width: 0 18px 18px 0;
+  border-color: transparent #ffffe1 transparent transparent;
+}
+
+.xp-tooltip[data-placement="bottom"] .xp-tooltip__container::before {
+  top: -19px;
+  border-width: 19px 0 0 19px;
+  border-color: transparent transparent transparent #000;
+}
+
+.xp-tooltip[data-placement="bottom"] .xp-tooltip__container::after {
+  top: -17px;
+  border-width: 18px 0 0 18px;
+  border-color: transparent transparent transparent #ffffe1;
+}
+
+.xp-tooltip__close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 3px;
+  background: transparent;
+  outline: none;
+}
+
+.xp-tooltip__close::before,
+.xp-tooltip__close::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  width: 2px;
+  height: 8px;
+  background: #aaa;
+}
+
+.xp-tooltip__close::before {
+  transform: rotate(45deg);
+}
+
+.xp-tooltip__close::after {
+  transform: rotate(-45deg);
+}
+
+.xp-tooltip__close:hover {
+  background: #ffa90c;
+  border-color: #fff;
+  box-shadow: 1px 1px rgba(0, 0, 0, 0.1);
+}
+
+.xp-tooltip__close:hover::before,
+.xp-tooltip__close:hover::after {
+  background: #fff;
+}
+
+.xp-tooltip__header {
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+
+.xp-tooltip__header-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  flex: 0 0 auto;
+}
+
+.xp-tooltip__header-text {
+  display: block;
+}
+
+.xp-tooltip__body {
+  margin-top: 5px;
+}
+
+.xp-tooltip__body p {
+  margin: 0 0 6px;
+}
+
+.xp-tooltip__body p:last-child {
+  margin-bottom: 0;
+}

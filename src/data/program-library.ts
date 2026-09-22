@@ -1,34 +1,45 @@
 import { ProgramDefinition, ProgramsMenuStructure } from "@/types/program-definitions";
 import * as Icons from "../../public/assets/icons";
 
+const withIconFamily = (definition: ProgramDefinition): ProgramDefinition => {
+  const desktopIcon = definition.desktopIcon ?? definition.icon48 ?? definition.icon32 ?? definition.icon;
+  const taskbarIcon = definition.taskbarIcon ?? definition.icon16 ?? definition.icon;
+
+  return {
+    ...definition,
+    program: definition.program ?? definition.id,
+    programType: definition.programType ?? definition.id,
+    icon16: definition.icon16 ?? taskbarIcon,
+    icon32: definition.icon32 ?? definition.icon,
+    icon48: definition.icon48 ?? desktopIcon,
+    desktopIcon,
+    taskbarIcon,
+    desktopVisible: definition.desktopVisible ?? false,
+    startMenuVisible: definition.startMenuVisible ?? true,
+    pinnedDefault: definition.pinnedDefault ?? false,
+  };
+};
+
 export const getProgramDefinition = (iconId: string): ProgramDefinition => {
   // Look up the program in the program library
   const program = programLibrary[iconId];
 
   if (program) {
-    return {
-      name: program.name,
-      icon: program.icon,
-      program: program.program,
-      description: program.description,
-      category: program.category,
-      fileSize: program.fileSize,
-      isSystem: program.isSystem,
-      id: program.id,
-    };
+    return program;
   }
 
   // Fallback for unknown icons
-  return {
+  return withIconFamily({
     name: iconId,
     icon: Icons.NewFile.src,
     description: "Unknown program",
-    program: "error",
+    program: "error-dialog",
+    programType: "error-dialog",
     category: "Unknown",
     fileSize: "0 KB",
     isSystem: false,
     id: iconId,
-  };
+  });
 };
 
 // Define all available programs in the Windows XP system
@@ -38,37 +49,41 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     name: "Internet Explorer",
     description: "Browse the web",
     icon: Icons.InternetExplorer.src,
-    program: "browser",
+    program: "internet-explorer",
     category: "Internet",
     fileSize: "850 KB",
     isSystem: true,
+    desktopVisible: true,
+    pinnedDefault: true,
   },
   "outlook-express": {
     id: "outlook-express",
     name: "E-mail",
     description: "Send and receive email",
     icon: Icons.OutlookExpress.src,
-    program: "mail",
+    program: "outlook-express",
     category: "Internet",
     fileSize: "1.2 MB",
     isSystem: true,
+    pinnedDefault: true,
   },
   "windows-media-player": {
     id: "windows-media-player",
     name: "Windows Media Player",
     description: "Play music and videos",
     icon: Icons.MediaPlayer.src,
-    program: "media-player",
+    program: "windows-media-player",
     category: "Entertainment",
     fileSize: "2.5 MB",
     isSystem: true,
+    pinnedDefault: true,
   },
   "windows-messenger": {
     id: "windows-messenger",
     name: "Windows Messenger",
     description: "Chat with friends and family",
     icon: Icons.WindowsMessenger.src,
-    program: "messenger",
+    program: "windows-messenger",
     category: "Internet",
     fileSize: "3.5 MB",
     isSystem: true,
@@ -78,25 +93,27 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     name: "My Computer",
     description: "View the contents of your computer",
     icon: Icons.MyComputer.src,
-    program: "explorer",
+    program: "my-computer",
     category: "System",
     isSystem: true,
+    desktopVisible: true,
   },
   "my-documents": {
     id: "my-documents",
     name: "My Documents",
     description: "Access your documents",
     icon: Icons.MyDocuments.src,
-    program: "explorer",
+    program: "my-documents",
     category: "System",
     isSystem: true,
+    desktopVisible: true,
   },
   "my-recent-documents": {
     id: "my-recent-documents",
     name: "My Recent Documents",
     description: "Access recently used documents",
     icon: Icons.RecentDocuments.src,
-    program: "explorer",
+    program: "my-recent-documents",
     category: "System",
     isSystem: true,
   },
@@ -105,7 +122,7 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     name: "My Pictures",
     description: "View your pictures",
     icon: Icons.MyPictures.src,
-    program: "explorer",
+    program: "my-pictures",
     category: "System",
     isSystem: true,
   },
@@ -114,7 +131,7 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     name: "My Music",
     description: "Access your music collection",
     icon: Icons.MyMusic.src,
-    program: "explorer",
+    program: "my-music",
     category: "System",
     isSystem: true,
   },
@@ -123,9 +140,10 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     name: "My Network Places",
     description: "View computers and devices on your network",
     icon: Icons.MyNetwork.src,
-    program: "explorer",
+    program: "my-network",
     category: "System",
     isSystem: true,
+    desktopVisible: true,
   },
   "control-panel": {
     id: "control-panel",
@@ -172,6 +190,9 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     category: "Accessories",
     fileSize: "95 KB",
     isSystem: false,
+    desktopVisible: true,
+    pinnedDefault: true,
+    defaultSize: { width: 540, height: 420 },
   },
   paint: {
     id: "paint",
@@ -182,6 +203,9 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     category: "Accessories",
     fileSize: "325 KB",
     isSystem: false,
+    desktopVisible: true,
+    pinnedDefault: true,
+    defaultSize: { width: 720, height: 520 },
   },
   calculator: {
     id: "calculator",
@@ -192,6 +216,8 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     category: "Accessories",
     fileSize: "120 KB",
     isSystem: false,
+    pinnedDefault: true,
+    defaultSize: { width: 260, height: 360 },
   },
   wordpad: {
     id: "wordpad",
@@ -222,6 +248,8 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     category: "Games",
     fileSize: "150 KB",
     isSystem: false,
+    desktopVisible: true,
+    defaultSize: { width: 320, height: 420 },
   },
   solitaire: {
     id: "solitaire",
@@ -262,6 +290,7 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     category: "Games",
     fileSize: "1.8 MB",
     isSystem: false,
+    defaultSize: { width: 640, height: 480 },
   },
   "display-properties": {
     id: "display-properties",
@@ -271,6 +300,7 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     program: "display-properties",
     category: "System",
     isSystem: true,
+    defaultSize: { width: 400, height: 450 },
   },
   help: {
     id: "help",
@@ -309,7 +339,21 @@ export const programLibrary: Record<string, ProgramDefinition> = {
     fileSize: "420 KB",
     isSystem: true,
   },
+  "recycle-bin": {
+    id: "recycle-bin",
+    name: "Recycle Bin",
+    description: "Contains files and folders you have deleted.",
+    icon: Icons.RecycleBinEmpty.src,
+    program: "recycle-bin",
+    category: "System",
+    isSystem: true,
+    desktopVisible: true,
+  },
 };
+
+Object.keys(programLibrary).forEach((key) => {
+  programLibrary[key] = withIconFamily(programLibrary[key]);
+});
 
 // Default folder structure for All Programs menu
 export const defaultProgramsMenuStructure: ProgramsMenuStructure = {
@@ -357,7 +401,9 @@ export const defaultProgramsMenuStructure: ProgramsMenuStructure = {
 };
 
 // Default pinned programs
-export const defaultPinnedPrograms: string[] = ["internet-explorer", "outlook-express", "windows-media-player", "notepad", "paint", "calculator"];
+export const defaultPinnedPrograms: string[] = Object.values(programLibrary)
+  .filter((program) => program.pinnedDefault)
+  .map((program) => program.id);
 
 // Default second column items (these are fixed as per Windows XP)
 export const systemItems = {
@@ -365,3 +411,13 @@ export const systemItems = {
   controlGroup: ["control-panel", "default-programs", "display-properties", "network-connections", "printers-faxes"],
   bottomGroup: ["help", "search", "run"],
 };
+
+export const defaultDesktopIcons = Object.values(programLibrary)
+  .filter((program) => program.desktopVisible)
+  .map((program, index) => ({
+    id: program.id,
+    position: {
+      x: 20,
+      y: 20 + index * 86,
+    },
+  }));

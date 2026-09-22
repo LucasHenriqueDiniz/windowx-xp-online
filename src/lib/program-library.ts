@@ -8,4 +8,7 @@ export const programComponentMap: { [key: string]: React.LazyExoticComponent<Rea
   "internet-explorer": React.lazy(() => import("@/components/Programs/InternetExplorer")),
   "my-computer": React.lazy(() => import("@/components/Programs/MyComputer")),
   minesweeper: React.lazy(() => import("@/components/Programs/Minesweeper")),
+  "display-properties": React.lazy(() => import("@/components/Programs/DisplayProperties")),
+  "system-restore": React.lazy(() => import("@/components/Programs/SystemRestore")),
+  "error-dialog": React.lazy(() => import("@/components/Programs/ErrorDialog")),
 };

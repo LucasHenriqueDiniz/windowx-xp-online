@@ -38,6 +38,29 @@ body {
   -moz-osx-font-smoothing: grayscale;
   font-family: 'Noto Sans TC', sans-serif;
   font-size: 14px;
+  cursor: url("/cursors/default_arrow.cur"), default;
+}
+
+a,
+button,
+[role="button"],
+label,
+select,
+summary,
+.cursor-pointer {
+  cursor: url("/cursors/default_link.cur"), pointer;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="password"],
+textarea {
+  cursor: url("/cursors/default_ibeam.cur"), text;
+}
+
+[disabled],
+.cursor-not-allowed {
+  cursor: url("/cursors/default_no.cur"), not-allowed;
 }
 
 *,

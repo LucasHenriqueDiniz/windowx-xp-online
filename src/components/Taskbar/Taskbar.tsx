@@ -17,14 +17,15 @@ const getTime = () => {
 };
 
 export default function Taskbar() {
-  const [time, setTime] = useState(getTime);
+  const [time, setTime] = useState("");
   const [isMenuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const startButtonRef = useRef<HTMLImageElement>(null);
   const { desktopState, focusProgram, minimizeProgram, unFocus } = useDesktop();
-  const { programs, focused_program_id } = desktopState;
+  const { programs, focusedProgramId } = desktopState;
 
   useEffect(() => {
+    setTime(getTime());
     const timer = setInterval(() => setTime(getTime()), 1000);
     return () => clearInterval(timer);
   }, []);
@@ -46,7 +47,7 @@ export default function Taskbar() {
   }, [isMenuOpen]);
 
   const handleAppClick = (id: string) => {
-    if (focused_program_id === id) {
+    if (focusedProgramId === id) {
       minimizeProgram(id);
     } else {
       focusProgram(id);
@@ -62,7 +63,7 @@ export default function Taskbar() {
       <div className="taskbar-left">
         <img
           ref={startButtonRef}
-          src="/assets/windowsIcons/start.png"
+          src="/assets/taskbar/start.png"
           alt="start"
           className="start-button"
           onClick={() => setMenuOpen(!isMenuOpen)}
@@ -73,16 +74,16 @@ export default function Taskbar() {
               key={app.id}
               {...app}
               onClick={handleAppClick}
-              isFocused={focused_program_id === app.id}
+              isFocused={focusedProgramId === app.id}
             />
           ))}
         </div>
       </div>
 
       <div className="taskbar-right">
-        <Image src="/assets/windowsIcons/690(16x16).png" alt="" width={16} height={16} />
-        <Image src="/assets/windowsIcons/394(16x16).png" alt="" width={16} height={16} />
-        <Image src="/assets/windowsIcons/229(16x16).png" alt="" width={16} height={16} />
+        <Image src="/assets/icons/volume.png" alt="" width={16} height={16} />
+        <Image src="/assets/icons/ethernet.png" alt="" width={16} height={16} />
+        <Image src="/assets/icons/firewall.png" alt="" width={16} height={16} />
         <div className="time">{time}</div>
       </div>
     </div>

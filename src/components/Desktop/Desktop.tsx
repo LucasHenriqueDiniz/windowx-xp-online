@@ -1,16 +1,13 @@
 "use client";
+
 import { useDesktop } from "@/context/DesktopContext";
 import { getProgramDefinition } from "@/data/program-library";
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { WindowPosition } from "@/types";
 import ProgramManager from "../Window/ProgramManager";
 import DesktopContextMenu from "./DesktopContextMenu";
 
-// Helper function to check for intersection between two rectangles
-const doRectsIntersect = (rect1: DOMRect, rect2: {x: number, y: number, width: number, height: number}) => {
+const doRectsIntersect = (rect1: DOMRect, rect2: { x: number; y: number; width: number; height: number }) => {
   return !(
     rect2.x > rect1.x + rect1.width ||
     rect2.x + rect2.width < rect1.x ||
@@ -23,190 +20,255 @@ interface DesktopProps {
   className?: string;
 }
 
-export default function Desktop({ className = "" }: DesktopProps) {
-  const {
-    iconIds,
-    iconSize,
-    openProgram,
-  } = useDesktop();
-  const [contextMenu, setContextMenu] = useState<{
-    x: number;
-    y: number;
-    visible: boolean;
-  }>({
-    x: 0,
-    y: 0,
-    visible: false,
-  });
+interface DragState {
+  id: string;
+  offset: WindowPosition;
+}
 
+export default function Desktop({ className = "" }: DesktopProps) {
+  const { desktopState, iconSize, iconArrangement, openProgram, moveIcon, wallpaper, wallpaperPosition, backgroundColor } = useDesktop();
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; visible: boolean }>({ x: 0, y: 0, visible: false });
   const [selectedIcons, setSelectedIcons] = useState<Set<string>>(new Set());
-  const [selectionBox, setSelectionBox] = useState<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    visible: boolean;
-  } | null>(null);
+  const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; width: number; height: number; visible: boolean } | null>(null);
+  const [dragState, setDragState] = useState<DragState | null>(null);
+  const [dragPreview, setDragPreview] = useState<Record<string, WindowPosition>>({});
   const desktopRef = useRef<HTMLDivElement>(null);
   const startDragPoint = useRef<{ x: number; y: number } | null>(null);
-
   const iconRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
 
-  const backgroundStyle = {
-    backgroundImage: `url(https://i.imgur.com/Zk6TR5k.jpg)`,
-    backgroundRepeat: 'no-repeat',
-    backgroundPosition: 'center center',
-    backgroundAttachment: 'fixed',
-    backgroundSize: 'cover',
-  };
+  const iconsById = useMemo(
+    () =>
+      Object.fromEntries(
+        desktopState.icons.map((icon) => [
+          icon.id,
+          {
+            ...icon,
+            meta: getProgramDefinition(icon.id),
+          },
+        ]),
+      ),
+    [desktopState.icons],
+  );
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button === 2) {
+  const backgroundStyle = useMemo(() => {
+    if (!wallpaper) {
+      return {
+        backgroundColor,
+      };
+    }
+
+    if (wallpaperPosition === "tile") {
+      return {
+        backgroundColor,
+        backgroundImage: `url(${wallpaper})`,
+        backgroundRepeat: "repeat",
+        backgroundSize: "auto",
+        backgroundPosition: "0 0",
+      };
+    }
+
+    if (wallpaperPosition === "center") {
+      return {
+        backgroundColor,
+        backgroundImage: `url(${wallpaper})`,
+        backgroundRepeat: "no-repeat",
+        backgroundSize: "auto",
+        backgroundPosition: "center center",
+      };
+    }
+
+    return {
+      backgroundColor,
+      backgroundImage: `url(${wallpaper})`,
+      backgroundRepeat: "no-repeat",
+      backgroundSize: "cover",
+      backgroundPosition: "center center",
+    };
+  }, [backgroundColor, wallpaper, wallpaperPosition]);
+
+  const handleMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button === 2) {
       return;
     }
-    
-    const targetIsIcon = (e.target as HTMLElement).closest('.desktop-icon-container');
+
+    const targetIsIcon = (event.target as HTMLElement).closest(".desktop-icon-container");
     if (targetIsIcon) {
-        if (!e.ctrlKey && !e.shiftKey) {
-            const iconId = targetIsIcon.getAttribute('data-icon-id');
-            if (iconId && !selectedIcons.has(iconId)) {
-                setSelectedIcons(new Set([iconId]));
-            }
-        }
+      const iconId = targetIsIcon.getAttribute("data-icon-id");
+      if (!iconId) {
+        return;
+      }
+
+      if (!event.ctrlKey && !event.shiftKey && !selectedIcons.has(iconId)) {
+        setSelectedIcons(new Set([iconId]));
+      }
+
+      if (iconArrangement === "auto") {
+        return;
+      }
+
+      const iconPosition = iconsById[iconId]?.position;
+      if (iconPosition) {
+        setDragState({
+          id: iconId,
+          offset: {
+            x: event.clientX - iconPosition.x,
+            y: event.clientY - iconPosition.y,
+          },
+        });
+      }
       return;
     }
 
-    e.preventDefault();
-    
-    if (!e.ctrlKey && !e.shiftKey) {
+    event.preventDefault();
+    if (!event.ctrlKey && !event.shiftKey) {
       setSelectedIcons(new Set());
     }
 
-    startDragPoint.current = { x: e.clientX, y: e.clientY };
+    startDragPoint.current = { x: event.clientX, y: event.clientY };
     setSelectionBox({
-      x: e.clientX,
-      y: e.clientY,
+      x: event.clientX,
+      y: event.clientY,
       width: 0,
       height: 0,
       visible: true,
     });
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!startDragPoint.current) return;
+  const handleMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (dragState) {
+      setDragPreview((current) => ({
+        ...current,
+        [dragState.id]: {
+          x: event.clientX - dragState.offset.x,
+          y: event.clientY - dragState.offset.y,
+        },
+      }));
+      return;
+    }
 
-    const currentX = e.clientX;
-    const currentY = e.clientY;
+    if (!startDragPoint.current) {
+      return;
+    }
+
+    const currentX = event.clientX;
+    const currentY = event.clientY;
     const startX = startDragPoint.current.x;
     const startY = startDragPoint.current.y;
 
-    const newSelectionBox = {
+    const nextSelectionBox = {
       x: Math.min(startX, currentX),
       y: Math.min(startY, currentY),
       width: Math.abs(currentX - startX),
       height: Math.abs(currentY - startY),
       visible: true,
     };
-    setSelectionBox(newSelectionBox);
-    
-    const newSelectedIcons = new Set(e.ctrlKey ? selectedIcons : []);
-    Object.keys(iconRefs.current).forEach(iconId => {
+    setSelectionBox(nextSelectionBox);
+
+    const nextSelectedIcons = new Set(event.ctrlKey ? selectedIcons : []);
+    Object.keys(iconRefs.current).forEach((iconId) => {
       const iconRef = iconRefs.current[iconId];
-      if (iconRef) {
-        const iconRect = iconRef.getBoundingClientRect();
-        if (doRectsIntersect(iconRect, newSelectionBox)) {
-          newSelectedIcons.add(iconId);
-        }
+      if (!iconRef) {
+        return;
+      }
+
+      const iconRect = iconRef.getBoundingClientRect();
+      if (doRectsIntersect(iconRect, nextSelectionBox)) {
+        nextSelectedIcons.add(iconId);
       }
     });
-    setSelectedIcons(newSelectedIcons);
+    setSelectedIcons(nextSelectedIcons);
   };
 
   const handleMouseUp = () => {
+    if (dragState) {
+      const nextPosition = dragPreview[dragState.id];
+      if (nextPosition) {
+        moveIcon(dragState.id, nextPosition);
+      }
+      setDragPreview({});
+      setDragState(null);
+    }
+
     startDragPoint.current = null;
     setSelectionBox(null);
   };
-  
+
   useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
+    const handleGlobalClick = (event: MouseEvent) => {
       if (contextMenu.visible) {
-        setContextMenu((prev) => ({ ...prev, visible: false }));
+        setContextMenu((previous) => ({ ...previous, visible: false }));
       }
-      const targetIsIcon = (e.target as HTMLElement).closest('.desktop-icon-container');
-      if (!targetIsIcon && desktopRef.current?.contains(e.target as Node)) {
-          setSelectedIcons(new Set());
+
+      const targetIsIcon = (event.target as HTMLElement).closest(".desktop-icon-container");
+      if (!targetIsIcon && desktopRef.current?.contains(event.target as Node)) {
+        setSelectedIcons(new Set());
       }
     };
 
-    window.addEventListener("mousedown", handleClick);
-    return () => window.removeEventListener("mousedown", handleClick);
+    window.addEventListener("mousedown", handleGlobalClick);
+    return () => window.removeEventListener("mousedown", handleGlobalClick);
   }, [contextMenu.visible]);
 
-  const handleContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const targetIsIcon = (e.target as HTMLElement).closest('.desktop-icon-container');
-    if (targetIsIcon) return;
+  const handleContextMenu = (event: React.MouseEvent) => {
+    event.preventDefault();
+    const targetIsIcon = (event.target as HTMLElement).closest(".desktop-icon-container");
+    if (targetIsIcon) {
+      return;
+    }
 
     setContextMenu({
-      x: e.clientX,
-      y: e.clientY,
+      x: event.clientX,
+      y: event.clientY,
       visible: true,
     });
   };
 
-  const handleIconDoubleClick = (iconId: string) => {
-    const iconData = getProgramDefinition(iconId);
-    openProgram(iconData.program, { iconId });
-  };
-  
-  const handleIconClick = (e: React.MouseEvent, iconId: string) => {
-    e.stopPropagation();
-    const newSelectedIcons = new Set(e.ctrlKey ? selectedIcons : []);
-    
-    if (selectedIcons.has(iconId) && e.ctrlKey) {
-        newSelectedIcons.delete(iconId);
-    } else {
-        newSelectedIcons.add(iconId);
-    }
-    
-    setSelectedIcons(newSelectedIcons);
-  }
-
   return (
     <div
       ref={desktopRef}
-      className={`relative w-full h-full overflow-hidden ${className}`}
+      className={`relative h-full w-full overflow-hidden ${className}`}
       style={backgroundStyle}
       onContextMenu={handleContextMenu}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
     >
-      <div className="absolute inset-0 flex flex-col flex-wrap h-full content-start p-2">
-        {iconIds && iconIds.map(iconId => (
-          <DesktopIcon
-            key={iconId}
-            icon={getProgramDefinition(iconId)}
-            size={iconSize}
-            isSelected={selectedIcons.has(iconId)}
-            onClick={(e) => handleIconClick(e, iconId)}
-            onDoubleClick={() => handleIconDoubleClick(iconId)}
-            setRef={(el) => (iconRefs.current[iconId] = el)}
-          />
-        ))}
+      <div className="absolute inset-0">
+        {desktopState.icons.map((iconState) => {
+          const icon = iconsById[iconState.id]?.meta ?? getProgramDefinition(iconState.id);
+          const position = dragPreview[iconState.id] ?? iconState.position;
+
+          return (
+            <DesktopIcon
+              key={icon.id}
+              icon={icon}
+              position={position}
+              size={iconSize}
+              isSelected={selectedIcons.has(icon.id)}
+              onClick={(event) => {
+                event.stopPropagation();
+                const nextSelectedIcons = new Set(event.ctrlKey ? selectedIcons : []);
+                if (selectedIcons.has(icon.id) && event.ctrlKey) {
+                  nextSelectedIcons.delete(icon.id);
+                } else {
+                  nextSelectedIcons.add(icon.id);
+                }
+                setSelectedIcons(nextSelectedIcons);
+              }}
+              onDoubleClick={() => openProgram(icon.id, { iconId: icon.id })}
+              setRef={(element) => {
+                iconRefs.current[icon.id] = element;
+              }}
+            />
+          );
+        })}
       </div>
 
       <ProgramManager />
 
-      {contextMenu.visible && (
-        <DesktopContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
-          onClose={() => setContextMenu((prev) => ({ ...prev, visible: false }))}
-        />
-      )}
+      {contextMenu.visible && <DesktopContextMenu x={contextMenu.x} y={contextMenu.y} onClose={() => setContextMenu((prev) => ({ ...prev, visible: false }))} />}
 
-      {selectionBox && selectionBox.visible && (
+      {selectionBox?.visible && (
         <div
           className="absolute border border-dotted border-white"
           style={{
@@ -215,7 +277,7 @@ export default function Desktop({ className = "" }: DesktopProps) {
             width: selectionBox.width,
             height: selectionBox.height,
             backgroundColor: "rgba(49, 106, 197, 0.3)",
-            zIndex: 100
+            zIndex: 100,
           }}
         />
       )}
@@ -224,69 +286,63 @@ export default function Desktop({ className = "" }: DesktopProps) {
 }
 
 interface DesktopIconProps {
-  icon: {
-    id: string;
-    name: string;
-    icon: string;
-    program: string;
-  };
+  icon: ReturnType<typeof getProgramDefinition>;
+  position: WindowPosition;
   size: "small" | "medium" | "large";
   isSelected: boolean;
-  onClick?: (e: React.MouseEvent) => void;
-  onDoubleClick?: () => void;
+  onClick: (event: React.MouseEvent) => void;
+  onDoubleClick: () => void;
   setRef: (el: HTMLDivElement | null) => void;
 }
 
-function DesktopIcon({ icon, size, isSelected, onClick, onDoubleClick, setRef }: DesktopIconProps) {
-    const sizeClasses = {
-      small: "w-10 h-10 text-xs",
-      medium: "w-14 h-14 text-sm",
-      large: "w-18 h-18 text-base",
-    };
-    const containerSizeClasses = {
-      small: "w-16 h-16",
-      medium: "w-20 h-20",
-      large: "w-24 h-24",
-    };
-    const labelSizeClasses = {
-      small: "text-xs max-w-[70px]",
-      medium: "text-sm max-w-[80px]",
-      large: "text-base max-w-[90px]",
-    };
+function DesktopIcon({ icon, position, size, isSelected, onClick, onDoubleClick, setRef }: DesktopIconProps) {
+  const iconPixelSizes = {
+    small: 28,
+    medium: 32,
+    large: 40,
+  } as const;
 
-    return (
+  const labelWidths = {
+    small: 74,
+    medium: 76,
+    large: 86,
+  } as const;
+
+  return (
+    <div
+      ref={setRef}
+      data-icon-id={icon.id}
+      className="desktop-icon-container absolute flex cursor-default flex-col items-center"
+      style={{
+        left: position.x,
+        top: position.y,
+        width: `${labelWidths[size]}px`,
+        userSelect: "none",
+      }}
+      onClick={onClick}
+      onDoubleClick={onDoubleClick}
+    >
       <div
-        ref={setRef}
-        data-icon-id={icon.id}
-        className={`flex flex-col items-center justify-center p-1 cursor-pointer desktop-icon-container ${containerSizeClasses[size]}`}
-        onClick={onClick}
-        onDoubleClick={(e) => {
-          e.stopPropagation();
-          if (onDoubleClick) onDoubleClick();
+        className="mb-[5px] bg-center bg-no-repeat"
+        style={{
+          width: `${iconPixelSizes[size]}px`,
+          height: `${iconPixelSizes[size]}px`,
+          backgroundImage: `url(${icon.icon48 ?? icon.desktopIcon ?? icon.icon32 ?? icon.icon})`,
+          backgroundSize: "contain",
+        }}
+      />
+      <div
+        className="px-[3px] py-[1px] text-center leading-tight text-white"
+        style={{
+          maxWidth: `${labelWidths[size]}px`,
+          backgroundColor: isSelected ? "#3169c5" : "transparent",
+          boxShadow: isSelected ? "0 0 0 1px rgba(255,255,255,0.25) inset" : "none",
+          textShadow: "0 1px 1px rgba(0, 0, 0, 0.85)",
+          fontSize: size === "small" ? "10px" : "11px",
         }}
       >
-        <div className={`relative`}>
-          <div
-            className={`${sizeClasses[size]} flex items-center justify-center mb-1 icon`}
-            style={{
-              backgroundImage: `url(${icon.icon})`,
-              backgroundSize: "contain",
-              backgroundPosition: "center",
-              backgroundRepeat: "no-repeat",
-            }}
-          >
-           {isSelected && <div className="absolute inset-0 bg-blue-500 opacity-50"></div>}
-          </div>
-          <div
-            className={`text-white text-center font-xp text-shadow-xp px-1 truncate ${labelSizeClasses[size]}`}
-            style={{
-              backgroundColor: isSelected ? "#3169c5" : "transparent",
-              borderRadius: "2px",
-            }}
-          >
-            {icon.name}
-          </div>
-        </div>
+        {icon.name}
       </div>
-    );
+    </div>
+  );
 }

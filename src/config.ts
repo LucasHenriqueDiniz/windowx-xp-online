@@ -3,7 +3,7 @@
 // Define o modo da aplicação. Pode ser 'local' ou 'online'.
 // 'local': Usa localStorage, sem conexão com o Firebase.
 // 'online': Usa Firebase para sincronização em tempo real.
-const APP_MODE = process.env.NEXT_PUBLIC_APP_MODE || 'local'; // Padrão para 'local' se não definido
+const APP_MODE = process.env.NEXT_PUBLIC_APP_MODE || 'online'; // Padrão online para o desktop compartilhado
 
 // Configurações do Firebase (usadas apenas no modo 'online')
 const firebaseConfig = {

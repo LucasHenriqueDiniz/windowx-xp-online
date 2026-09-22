@@ -74,7 +74,7 @@ export default function StartMenu({ isOpen, onClose }: StartMenuProps) {
   const handleProgramLaunch = (programId: string) => {
     const program = getProgramInfo(programId);
     if (program) {
-      openProgram(program.program, { programId }); // Replaced launchProgram
+      openProgram(program.id, { programId });
       addToRecent(programId);
       onClose(); // Close menu after launching
       setAllProgramsOpen(false);

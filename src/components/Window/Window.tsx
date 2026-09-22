@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, ReactNode } from "react";
 import { useDesktop } from "@/context/DesktopContext";
 import Image from "next/image";
 import { WindowPropertiesProps } from "@/types/window-properties";
+import { getResizeCursorCssValue } from "@/lib/xp-cursors";
 import HeaderButtons from './HeaderButtons';
 import './Window.css';
 
@@ -189,11 +190,13 @@ export default function Window({
   };
 
   const windowClasses = `window ${isActive ? 'focused' : 'unfocused'}`;
+  const viewportWidth = typeof window !== "undefined" ? window.innerWidth : initialSize.width;
+  const viewportHeight = typeof window !== "undefined" ? window.innerHeight : initialSize.height;
 
   let x, y, width, height;
   if (isMaximized) {
-      width = window.innerWidth + 6;
-      height = window.innerHeight - 24;
+      width = viewportWidth + 6;
+      height = viewportHeight - 24;
       x = -3;
       y = -3;
   } else {
@@ -249,35 +252,43 @@ export default function Window({
       {resizable && !isMaximized && (
         <>
           <div
-            className="absolute top-0 left-0 w-3 h-3 cursor-nw-resize z-10"
+            className="absolute top-0 left-0 w-3 h-3 z-10"
+            style={{ cursor: getResizeCursorCssValue("nw") }}
             onMouseDown={(e) => handleResizeMouseDown(e, "nw")}
           />
           <div
-            className="absolute top-0 right-0 w-3 h-3 cursor-ne-resize z-10"
+            className="absolute top-0 right-0 w-3 h-3 z-10"
+            style={{ cursor: getResizeCursorCssValue("ne") }}
             onMouseDown={(e) => handleResizeMouseDown(e, "ne")}
           />
           <div
-            className="absolute bottom-0 left-0 w-3 h-3 cursor-sw-resize z-10"
+            className="absolute bottom-0 left-0 w-3 h-3 z-10"
+            style={{ cursor: getResizeCursorCssValue("sw") }}
             onMouseDown={(e) => handleResizeMouseDown(e, "sw")}
           />
           <div
-            className="absolute bottom-0 right-0 w-3 h-3 cursor-se-resize z-10"
+            className="absolute bottom-0 right-0 w-3 h-3 z-10"
+            style={{ cursor: getResizeCursorCssValue("se") }}
             onMouseDown={(e) => handleResizeMouseDown(e, "se")}
           />
           <div
-            className="absolute top-0 left-3 right-3 h-1 cursor-n-resize z-10"
+            className="absolute top-0 left-3 right-3 h-1 z-10"
+            style={{ cursor: getResizeCursorCssValue("n") }}
             onMouseDown={(e) => handleResizeMouseDown(e, "n")}
           />
           <div
-            className="absolute bottom-0 left-3 right-3 h-1 cursor-s-resize z-10"
+            className="absolute bottom-0 left-3 right-3 h-1 z-10"
+            style={{ cursor: getResizeCursorCssValue("s") }}
             onMouseDown={(e) => handleResizeMouseDown(e, "s")}
           />
           <div
-            className="absolute left-0 top-3 bottom-3 w-1 cursor-w-resize z-10"
+            className="absolute left-0 top-3 bottom-3 w-1 z-10"
+            style={{ cursor: getResizeCursorCssValue("w") }}
             onMouseDown={(e) => handleResizeMouseDown(e, "w")}
           />
           <div
-            className="absolute right-0 top-3 bottom-3 w-1 cursor-e-resize z-10"
+            className="absolute right-0 top-3 bottom-3 w-1 z-10"
+            style={{ cursor: getResizeCursorCssValue("e") }}
             onMouseDown={(e) => handleResizeMouseDown(e, "e")}
           />
         </>

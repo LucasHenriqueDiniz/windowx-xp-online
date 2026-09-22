@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "postinstall": "node scripts/fix-xp-css.mjs",
     "firebase-update": "firebase deploy --only database",
     "firebase-deploy": "firebase deploy --only hosting"
   },
@@ -21,7 +22,8 @@
     "react-draggable": "^4.4.6",
     "react-resizable": "^3.0.5",
     "use-debounce": "^10.1.0",
-    "uuid": "^11.1.0"
+    "uuid": "^11.1.0",
+    "xp.css": "^0.2.6"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

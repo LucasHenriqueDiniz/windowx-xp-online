@@ -1,20 +1,18 @@
 "use client";
-import { limitToLast, onValue, orderByChild, query, ref, remove, set, onDisconnect } from "firebase/database";
-import { createContext, ReactNode, useContext, useEffect, useState, useRef, useCallback } from "react";
+
+import { limitToLast, onDisconnect, onValue, orderByChild, query, ref, remove, set } from "firebase/database";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
+import { useAuth } from "@/context/AuthContext";
 import { database } from "@/lib/firebase";
 
-// Maximum number of users to prevent performance issues
 const MAX_USERS = 10;
-
-// How often to update cursor position (ms) - Increased from 33ms to 150ms
-const UPDATE_INTERVAL = 150; // ~7 fps instead of 30fps
-
-// Minimum pixel distance before sending an update
+const UPDATE_INTERVAL = 150;
 const MIN_DISTANCE_THRESHOLD = 5;
-
-// Time before considering a user inactive (ms)
-const INACTIVE_THRESHOLD = 10000; // 10 seconds
+const INACTIVE_THRESHOLD = 10000;
+const DEFAULT_CURSOR_COLOR = "#3357FF";
+const CURSOR_COLORS = ["#FF5733", "#33FF57", "#3357FF", "#F033FF", "#FF33F0", "#FFBD33", "#33FFBD", "#BD33FF", "#FF3333", "#33FF33"];
+const CURSOR_PATH = "presence/cursors";
 
 export interface CursorData {
   id: string;
@@ -34,67 +32,84 @@ interface CursorContextType {
 
 const CursorContext = createContext<CursorContextType | undefined>(undefined);
 
-// Generate a random color for the cursor
-const getRandomColor = () => {
-  const colors = ["#FF5733", "#33FF57", "#3357FF", "#F033FF", "#FF33F0", "#FFBD33", "#33FFBD", "#BD33FF", "#FF3333", "#33FF33"];
-  return colors[Math.floor(Math.random() * colors.length)];
-};
+const getDistance = (p1: { x: number; y: number }, p2: { x: number; y: number }) =>
+  Math.hypot(p2.x - p1.x, p2.y - p1.y);
 
-// Calculate distance between two points
-const getDistance = (p1: { x: number; y: number }, p2: { x: number; y: number }): number => {
-  return Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2));
-};
+const getRandomColor = () => CURSOR_COLORS[Math.floor(Math.random() * CURSOR_COLORS.length)];
 
 export function CursorProvider({ children }: { children: ReactNode }) {
-  // Create or get a persistent user ID
-  const [userId] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      const storedId = localStorage.getItem("cursor_user_id");
-      if (storedId) return storedId;
-
-      const newId = uuidv4();
-      localStorage.setItem("cursor_user_id", newId);
-      return newId;
-    }
-    return uuidv4();
-  });
-
-  // Get or generate display name
-  const [displayName, setDisplayNameState] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("cursor_display_name") || `User-${userId.substring(0, 5)}`;
-    }
-    return `User-${userId.substring(0, 5)}`;
-  });
-
-  // State to track all cursors
+  const { currentUser } = useAuth();
+  const [userId, setUserId] = useState("");
+  const [displayName, setDisplayNameState] = useState("User");
+  const [cursorColor, setCursorColor] = useState(DEFAULT_CURSOR_COLOR);
+  const [isReady, setIsReady] = useState(false);
+  const [isPresenceEnabled, setIsPresenceEnabled] = useState(false);
   const [cursors, setCursors] = useState<CursorData[]>([]);
 
-  // Track last position to avoid excessive updates
   const lastPositionRef = useRef({ x: 0, y: 0 });
-
-  // Track last upload time for throttling
   const lastUpdateTimeRef = useRef(0);
-
-  // Flag to track if an update is pending
   const updatePendingRef = useRef(false);
-
-  // Random color for the user's cursor
-  const [cursorColor] = useState<string>(getRandomColor());
-
-  // Reference to heartbeat interval
   const heartbeatIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Update display name
+  useEffect(() => {
+    const storedId = localStorage.getItem("cursor_user_id");
+    const resolvedId = storedId || uuidv4();
+    if (!storedId) {
+      localStorage.setItem("cursor_user_id", resolvedId);
+    }
+
+    const storedName = localStorage.getItem("cursor_display_name");
+    const resolvedName = storedName || `User-${resolvedId.substring(0, 5)}`;
+    if (!storedName) {
+      localStorage.setItem("cursor_display_name", resolvedName);
+    }
+
+    setUserId(resolvedId);
+    setDisplayNameState(resolvedName);
+    setCursorColor(getRandomColor());
+    setIsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser?.uid) {
+      return;
+    }
+
+    setUserId(currentUser.uid);
+
+    const preferredName = currentUser.displayName?.trim();
+    if (preferredName) {
+      setDisplayNameState(preferredName);
+      localStorage.setItem("cursor_display_name", preferredName);
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    const syncPresenceMode = () => {
+      const isLoggedIn = localStorage.getItem("desktop_logged_in") === "true";
+      const sessionMode = localStorage.getItem("session_mode");
+      const realtimeAuthorized = localStorage.getItem("realtime_authorized") === "true";
+      setIsPresenceEnabled(isLoggedIn && sessionMode === "online" && realtimeAuthorized && Boolean(currentUser?.uid));
+    };
+
+    syncPresenceMode();
+    window.addEventListener("storage", syncPresenceMode);
+
+    const intervalId = window.setInterval(syncPresenceMode, 500);
+    return () => {
+      window.removeEventListener("storage", syncPresenceMode);
+      window.clearInterval(intervalId);
+    };
+  }, [currentUser]);
+
   const setDisplayName = useCallback(
     (name: string) => {
       setDisplayNameState(name);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("cursor_display_name", name);
-      }
+      localStorage.setItem("cursor_display_name", name);
 
-      // Update the cursor data in Firebase
-      const cursorRef = ref(database!, `cursors/${userId}`);
+      if (!userId || !isPresenceEnabled || !database) return;
+
+      const cursorRef = ref(database!, `${CURSOR_PATH}/${userId}`);
       set(cursorRef, {
         id: userId,
         displayName: name,
@@ -103,17 +118,16 @@ export function CursorProvider({ children }: { children: ReactNode }) {
         color: cursorColor,
       });
     },
-    [userId, cursorColor]
+    [cursorColor, isPresenceEnabled, userId]
   );
 
-  // Efficient cursor update function
   const sendCursorUpdate = useCallback(() => {
-    if (!updatePendingRef.current) return;
+    if (!userId || !updatePendingRef.current || !isPresenceEnabled || !database) return;
 
     updatePendingRef.current = false;
     const now = Date.now();
 
-    const cursorRef = ref(database!, `cursors/${userId}`);
+    const cursorRef = ref(database!, `${CURSOR_PATH}/${userId}`);
     set(cursorRef, {
       id: userId,
       displayName,
@@ -123,81 +137,65 @@ export function CursorProvider({ children }: { children: ReactNode }) {
     });
 
     lastUpdateTimeRef.current = now;
-  }, [userId, displayName, cursorColor]);
+  }, [cursorColor, displayName, isPresenceEnabled, userId]);
 
-  // Update cursor position with throttling and distance threshold
   const updateCursorPosition = useCallback(
     (x: number, y: number) => {
+      if (!userId || !isPresenceEnabled) return;
+
       const newPosition = { x, y };
-      const distance = getDistance(lastPositionRef.current, newPosition);
+      if (getDistance(lastPositionRef.current, newPosition) < MIN_DISTANCE_THRESHOLD) return;
 
-      // Only update if moved more than threshold distance
-      if (distance >= MIN_DISTANCE_THRESHOLD) {
-        lastPositionRef.current = newPosition;
-        updatePendingRef.current = true;
+      lastPositionRef.current = newPosition;
+      updatePendingRef.current = true;
 
-        // If it's been long enough since the last update, send immediately
-        const now = Date.now();
-        if (now - lastUpdateTimeRef.current >= UPDATE_INTERVAL) {
-          sendCursorUpdate();
-        }
+      const now = Date.now();
+      if (now - lastUpdateTimeRef.current >= UPDATE_INTERVAL) {
+        sendCursorUpdate();
       }
     },
-    [sendCursorUpdate]
+    [isPresenceEnabled, sendCursorUpdate, userId]
   );
 
-  // Initialize Firebase connection and handle cursor updates
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!isReady || !userId || !isPresenceEnabled || !database) return;
 
-    // Get reference to cursors in Firebase
-    const cursorsRef = ref(database!, "cursors");
+    const cursorsRef = ref(database!, CURSOR_PATH);
+    const cursorRef = ref(database!, `${CURSOR_PATH}/${userId}`);
 
-    // Set initial cursor position
-    const initCursor = () => {
-      const cursorRef = ref(database!, `cursors/${userId}`);
-      const initialData = {
-        id: userId,
-        displayName,
-        position: { x: 0, y: 0 },
-        lastActive: Date.now(),
-        color: cursorColor,
-      };
+    set(cursorRef, {
+      id: userId,
+      displayName,
+      position: { x: 0, y: 0 },
+      lastActive: Date.now(),
+      color: cursorColor,
+    });
 
-      set(cursorRef, initialData);
+    onDisconnect(cursorRef).remove();
 
-      // Set up onDisconnect to automatically remove the cursor when user disconnects
-      onDisconnect(cursorRef).remove();
-    };
-
-    // Setup listener for all cursors
     const cursorsQuery = query(cursorsRef, orderByChild("lastActive"), limitToLast(MAX_USERS));
     const unsubscribe = onValue(cursorsQuery, (snapshot) => {
-      if (!snapshot.exists()) return;
+      if (!snapshot.exists()) {
+        setCursors([]);
+        return;
+      }
 
-      const cursorsData = snapshot.val();
-      const cursorsList: CursorData[] = Object.values(cursorsData);
-
-      // Filter out inactive users and the current user
-      const activeCursors = cursorsList.filter((cursor) => cursor.id !== userId && Date.now() - cursor.lastActive < INACTIVE_THRESHOLD);
+      const cursorsData = snapshot.val() as Record<string, CursorData>;
+      const cursorsList = Object.values(cursorsData);
+      const activeCursors = cursorsList.filter((cursor) => {
+        return cursor.id !== userId && Date.now() - cursor.lastActive < INACTIVE_THRESHOLD;
+      });
 
       setCursors(activeCursors);
     });
 
-    // Initialize cursor
-    initCursor();
-
-    // Set up interval to throttle cursor position updates
     const updateInterval = setInterval(() => {
       if (updatePendingRef.current) {
         sendCursorUpdate();
       }
     }, UPDATE_INTERVAL);
 
-    // Set up a separate heartbeat interval at a much lower frequency
-    // This ensures user presence even when they're not moving the mouse
     heartbeatIntervalRef.current = setInterval(() => {
-      const cursorRef = ref(database!, `cursors/${userId}`);
       set(cursorRef, {
         id: userId,
         displayName,
@@ -205,36 +203,28 @@ export function CursorProvider({ children }: { children: ReactNode }) {
         lastActive: Date.now(),
         color: cursorColor,
       });
-    }, 10000); // Update every 10 seconds for presence
+    }, 10000);
 
-    // Cleanup on component unmount
     return () => {
       clearInterval(updateInterval);
       if (heartbeatIntervalRef.current) {
         clearInterval(heartbeatIntervalRef.current);
       }
       unsubscribe();
-
-      // Remove user cursor when disconnecting
-      const cursorRef = ref(database!, `cursors/${userId}`);
       remove(cursorRef);
     };
-  }, [userId, displayName, cursorColor, sendCursorUpdate]);
+  }, [cursorColor, displayName, isPresenceEnabled, isReady, sendCursorUpdate, userId]);
 
-  // Listen for mouse movements with throttling
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!isReady || !isPresenceEnabled) return;
 
     const handleMouseMove = (e: MouseEvent) => {
       updateCursorPosition(e.clientX, e.clientY);
     };
 
     window.addEventListener("mousemove", handleMouseMove);
-
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-    };
-  }, [updateCursorPosition]);
+    return () => window.removeEventListener("mousemove", handleMouseMove);
+  }, [isPresenceEnabled, isReady, updateCursorPosition]);
 
   return (
     <CursorContext.Provider

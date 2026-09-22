@@ -1,0 +1,71 @@
+@import url('https://fonts.googleapis.com/css?family=Roboto:100,300,700');
+
+.windows-logo {
+  width: 220px;
+  font-family: 'Roboto', sans-serif;
+  color: #fff;
+  margin-bottom: 12px;
+}
+
+.windows-logo p {
+  margin: 0;
+  padding: 0;
+}
+
+.windows-logo__flex {
+  display: flex;
+}
+
+.windows-logo__top {
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 16px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.windows-logo__top::after {
+  content: "\00a9";
+  font-size: 10px;
+  position: relative;
+  top: -5px;
+  margin-left: 2px;
+}
+
+.windows-logo__icon {
+  width:  155px;
+  height: 155px;
+  object-fit: contain;
+  padding-left: 18px;
+}
+
+.windows-logo__mid {
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 36px;
+}
+
+.windows-logo__mid span {
+  font-size: 22px;
+  display: inline-block;
+  vertical-align: top;
+  color: #FF6821;
+  margin-top: -8px;
+}
+
+.windows-logo__bottom {
+  font-size: 30px;
+  font-weight: 300;
+  line-height: 30px;
+  margin-left: 5px;
+}
+
+/* Light theme (boot screen) */
+.windows-logo--light {
+  color: #fff;
+}
+
+/* Dark theme (login screen) */
+.windows-logo--dark {
+  color: #fff;
+}

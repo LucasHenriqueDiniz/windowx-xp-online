@@ -1,59 +1,85 @@
-
 "use client";
-import React, { useState, useRef } from 'react';
-import Image from 'next/image';
-import Window from '@/components/Window/Window';
-import { WindowPropertiesProps } from '@/types/window-properties';
-import GoogleSearchPage from './GoogleSearchPage';
+
+import React, { useRef, useState } from "react";
+import Image from "next/image";
+import Window from "@/components/Window/Window";
+import { WindowPropertiesProps } from "@/types/window-properties";
+import GoogleSearchPage from "./GoogleSearchPage";
 
 const ieIcons = {
-    back: '/assets/winXPassets/internetexplorer/back.png',
-    forward: '/assets/winXPassets/internetexplorer/forward.png',
-    stop: '/assets/winXPassets/internetexplorer/stop.png',
-    refresh: '/assets/winXPassets/internetexplorer/refresh.png',
-    home: '/assets/winXPassets/internetexplorer/home.png',
-    search: '/assets/winXPassets/internetexplorer/search.png',
-    favorites: '/assets/winXPassets/internetexplorer/favorites.png',
-    history: '/assets/winXPassets/internetexplorer/history.png',
-    mail: '/assets/winXPassets/internetexplorer/mail.png',
-    printer: '/assets/winXPassets/internetexplorer/printer.png',
-    edit: '/assets/winXPassets/internetexplorer/edit.png',
-    msn: '/assets/winXPassets/internetexplorer/msn.png',
-    go: '/assets/winXPassets/internetexplorer/go.png',
-    iePaper: '/assets/winXPassets/internetexplorer/ie-paper.png',
-    windows: '/assets/winXPassets/internetexplorer/windows.png',
-    dropdown: '/assets/winXPassets/internetexplorer/dropdown.png',
-    links: '/assets/winXPassets/internetexplorer/links.png',
-    earth: '/assets/winXPassets/internetexplorer/earth.png',
+  browser: "/assets/icons/Internet Explorer 6.png",
+  back: "/assets/icons/back-round.png",
+  forward: "/assets/icons/forward-round.png",
+  home: "/assets/icons/home.png",
+  search: "/assets/icons/Search.png",
+  favorites: "/assets/icons/Favorite.png",
+  history: "/assets/icons/history.png",
+  mail: "/assets/icons/mail.png",
+  printer: "/assets/icons/printer.png",
+  msn: "/assets/icons/msn.png",
+  page: "/assets/icons/info_paper.png",
+};
+
+const ToolbarButton = ({
+  icon,
+  text,
+  onClick,
+  disabled = false,
+}: {
+  icon?: string;
+  text: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) => {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex h-full min-w-[54px] items-center rounded-sm border border-transparent px-1 hover:border-[#7f9db9] hover:bg-[#eaf3ff] ${
+        disabled ? "opacity-50 grayscale" : ""
+      }`}
+    >
+      {icon ? <Image src={icon} alt="" width={20} height={20} /> : <span className="w-5 text-center text-sm text-[#1b3f91]">■</span>}
+      <span className="ml-1 text-[11px] text-[#1f1f1f]">{text}</span>
+    </button>
+  );
 };
 
 const InternetExplorer: React.FC<WindowPropertiesProps> = (props) => {
-  const [url, setUrl] = useState('google'); // 'google' or a real URL
-  const [history, setHistory] = useState<string[]>(['google']);
+  const [url, setUrl] = useState("google");
+  const [history, setHistory] = useState<string[]>(["google"]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const addressInputRef = useRef<HTMLInputElement>(null);
 
   const navigate = (newUrl: string) => {
-    const newHistory = history.slice(0, historyIndex + 1);
-    newHistory.push(newUrl);
-    setHistory(newHistory);
-    setHistoryIndex(newHistory.length - 1);
+    const nextHistory = history.slice(0, historyIndex + 1);
+    nextHistory.push(newUrl);
+    setHistory(nextHistory);
+    setHistoryIndex(nextHistory.length - 1);
     setUrl(newUrl);
   };
 
   const handleGo = () => {
-    const input = document.getElementById('address-bar-input') as HTMLInputElement;
-    if (input) {
-      let newUrl = input.value;
-      if (!newUrl.startsWith('http://') && !newUrl.startsWith('https://')) {
-          newUrl = 'https://' + newUrl;
-      }
-      navigate(newUrl);
+    const input = addressInputRef.current;
+    if (!input) {
+      return;
     }
+
+    let nextUrl = input.value.trim();
+    if (!nextUrl) {
+      return;
+    }
+
+    if (!nextUrl.startsWith("http://") && !nextUrl.startsWith("https://")) {
+      nextUrl = `https://${nextUrl}`;
+    }
+
+    navigate(nextUrl);
   };
-  
+
   const handleSearch = (query: string) => {
-      navigate(`https://www.google.com/search?q=${encodeURIComponent(query)}`);
+    navigate(`https://www.google.com/search?q=${encodeURIComponent(query)}`);
   };
 
   const goBack = () => {
@@ -71,94 +97,75 @@ const InternetExplorer: React.FC<WindowPropertiesProps> = (props) => {
   };
 
   const refresh = () => {
-      if (url === 'google') {
-          // Reset Google page state if needed
-      } else if (iframeRef.current) {
-          iframeRef.current.src = url;
-      }
+    if (url !== "google" && iframeRef.current) {
+      iframeRef.current.src = url;
+    }
   };
 
-  const goHome = () => navigate('google');
-
-  const Button = ({ icon, text, onClick, disabled = false, hasArrow = false }) => (
-    <button 
-        onClick={onClick} 
-        disabled={disabled} 
-        className={`flex items-center h-full px-1 border border-transparent rounded-sm hover:border-gray-400 hover:shadow-inner-light ${disabled ? 'opacity-50 grayscale' : ''}`}>
-      <Image src={icon} alt={text || ''} width={20} height={20}/>
-      {text && <span className="ml-1 text-xs">{text}</span>}
-      {hasArrow && <div className="w-2 h-2 border-t-2 border-l-2 border-black transform rotate-45 ml-1"/>}
-    </button>
-  );
+  const goHome = () => navigate("google");
 
   return (
-    <Window {...props} title="Internet Explorer" icon={ieIcons.iePaper}>
-      <div className="flex flex-col h-full bg-[#f0f0f0] text-sm">
-        {/* Menu Bar */}
-        <div className="flex bg-[#f0f0f0] border-b border-gray-400 select-none">
-            {/* Dummy menu items */}
-            <div className="px-2 py-0.5 hover:bg-blue-600 hover:text-white">File</div>
-            <div className="px-2 py-0.5 hover:bg-blue-600 hover:text-white">Edit</div>
-            <div className="px-2 py-0.5 hover:bg-blue-600 hover:text-white">View</div>
-            <div className="px-2 py-0.5 hover:bg-blue-600 hover:text-white">Favorites</div>
-            <div className="px-2 py-0.5 hover:bg-blue-600 hover:text-white">Tools</div>
-            <div className="px-2 py-0.5 hover:bg-blue-600 hover:text-white">Help</div>
-        </div>
-
-        {/* Toolbar */}
-        <div className="flex items-center h-10 px-1 border-b border-gray-300 shadow-sm">
-            <Button icon={ieIcons.back} text="Back" onClick={goBack} disabled={historyIndex === 0} hasArrow />
-            <Button icon={ieIcons.forward} text="Forward" onClick={goForward} disabled={historyIndex === history.length - 1} hasArrow />
-            <Button icon={ieIcons.stop} text="" onClick={() => {}} />
-            <Button icon={ieIcons.refresh} text="" onClick={refresh} />
-            <Button icon={ieIcons.home} text="" onClick={goHome} />
-            <div className="h-full w-px bg-gray-400 mx-1" />
-            <Button icon={ieIcons.search} text="Search" onClick={() => {}} />
-            <Button icon={ieIcons.favorites} text="Favorites" onClick={() => {}} />
-            <Button icon={ieIcons.history} text="History" onClick={() => {}} />
-            <div className="h-full w-px bg-gray-400 mx-1" />
-            <Button icon={ieIcons.mail} text="" onClick={() => {}} />
-            <Button icon={ieIcons.printer} text="" onClick={() => {}} />
-            <Button icon={ieIcons.edit} text="" onClick={() => {}} />
-            <Button icon={ieIcons.msn} text="" onClick={() => {}} />
-        </div>
-
-        {/* Address Bar */}
-        <div className="flex items-center h-7 px-1 bg-[#f0f0f0] border-b border-gray-300">
-            <span className="text-gray-500 mr-1">Address</span>
-            <div className="flex-grow flex items-center bg-white border border-gray-400 h-6">
-                <Image src={ieIcons.iePaper} alt="Page Icon" width={16} height={16} className="mx-1" />
-                <input 
-                  id="address-bar-input"
-                  type="text" 
-                  defaultValue={url === 'google' ? '' : url}
-                  onKeyDown={(e) => e.key === 'Enter' && handleGo()}
-                  className="flex-grow h-full outline-none text-sm" />
+    <Window {...props} title="Internet Explorer" icon={ieIcons.browser}>
+      <div className="flex h-full flex-col bg-[#ece9d8] text-sm">
+        <div className="flex border-b border-[#aca899] bg-[#ece9d8] select-none">
+          {["File", "Edit", "View", "Favorites", "Tools", "Help"].map((item) => (
+            <div key={item} className="px-2 py-0.5 text-[12px] hover:bg-[#316ac5] hover:text-white">
+              {item}
             </div>
-            <button onClick={handleGo} className="flex items-center h-6 px-2 ml-1 border border-gray-300 rounded-sm bg-gray-100 hover:bg-gray-200">
-                <Image src={ieIcons.go} alt="" width={16} height={16} className="mr-1"/> Go
-            </button>
+          ))}
         </div>
 
-        {/* Content */}
-        <div className="flex-grow bg-white border-t border-gray-500">
-          {url === 'google' ? (
+        <div className="flex h-10 items-center gap-[2px] border-b border-[#c7c5b6] bg-[#f7f7f0] px-1">
+          <ToolbarButton icon={ieIcons.back} text="Back" onClick={goBack} disabled={historyIndex === 0} />
+          <ToolbarButton icon={ieIcons.forward} text="Forward" onClick={goForward} disabled={historyIndex >= history.length - 1} />
+          <ToolbarButton text="Stop" onClick={() => {}} />
+          <ToolbarButton text="Refresh" onClick={refresh} />
+          <ToolbarButton icon={ieIcons.home} text="Home" onClick={goHome} />
+          <div className="mx-1 h-full w-px bg-[#b8b4a6]" />
+          <ToolbarButton icon={ieIcons.search} text="Search" onClick={() => {}} />
+          <ToolbarButton icon={ieIcons.favorites} text="Favorites" onClick={() => {}} />
+          <ToolbarButton icon={ieIcons.history} text="History" onClick={() => {}} />
+          <div className="mx-1 h-full w-px bg-[#b8b4a6]" />
+          <ToolbarButton icon={ieIcons.mail} text="Mail" onClick={() => {}} />
+          <ToolbarButton icon={ieIcons.printer} text="Print" onClick={() => {}} />
+          <ToolbarButton icon={ieIcons.msn} text="MSN" onClick={() => {}} />
+        </div>
+
+        <div className="flex h-8 items-center border-b border-[#c7c5b6] bg-[#ece9d8] px-1">
+          <span className="mr-2 text-[11px] text-[#5f5a4b]">Address</span>
+          <div className="flex h-6 flex-1 items-center border border-[#7f9db9] bg-white">
+            <Image src={ieIcons.page} alt="" width={16} height={16} className="mx-1" />
+            <input
+              ref={addressInputRef}
+              type="text"
+              defaultValue={url === "google" ? "" : url}
+              onKeyDown={(event) => event.key === "Enter" && handleGo()}
+              className="h-full flex-1 text-sm outline-none"
+            />
+          </div>
+          <button onClick={handleGo} className="ml-1 h-6 border border-[#7f9db9] bg-[#f7f7f0] px-2 text-[11px] hover:bg-[#eaf3ff]">
+            Go
+          </button>
+        </div>
+
+        <div className="flex-1 border-t border-[#7f9db9] bg-white">
+          {url === "google" ? (
             <GoogleSearchPage onSearch={handleSearch} />
           ) : (
             <iframe
               ref={iframeRef}
               src={url}
-              className="w-full h-full border-none"
+              className="h-full w-full border-none"
               title="Internet Explorer"
               sandbox="allow-forms allow-modals allow-pointer-lock allow-popups allow-same-origin allow-scripts"
               referrerPolicy="no-referrer"
-            ></iframe>
+            />
           )}
         </div>
-        {/* Status Bar */}
-        <div className="flex items-center h-5 px-1 bg-[#f0f0f0] border-t border-gray-300 text-xs">
-            <Image src={ieIcons.earth} alt="Internet Icon" width={16} height={16} className="mr-1"/>
-            <span>Internet</span>
+
+        <div className="flex h-5 items-center border-t border-[#c7c5b6] bg-[#ece9d8] px-1 text-[11px]">
+          <Image src={ieIcons.browser} alt="" width={16} height={16} className="mr-1" />
+          <span>Internet</span>
         </div>
       </div>
     </Window>

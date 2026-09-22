@@ -1,4 +1,3 @@
-import { CursorProvider } from "@/context/CursorContext";
 import { StartMenuProvider } from "@/context/StartMenuContext";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -18,6 +17,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Windows XP Multiplayer",
   description: "A multiplayer Windows XP simulation",
+  icons: {
+    icon: "/w-xp.ico",
+    shortcut: "/w-xp.ico",
+    apple: "/w-xp.ico",
+  },
 };
 
 export default function RootLayout({
@@ -26,7 +30,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* Carrega o arquivo de configuração do Firebase */}
         <Script
@@ -35,9 +39,7 @@ export default function RootLayout({
         />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <CursorProvider>
-          <StartMenuProvider>{children}</StartMenuProvider>
-        </CursorProvider>
+        <StartMenuProvider>{children}</StartMenuProvider>
       </body>
     </html>
   );

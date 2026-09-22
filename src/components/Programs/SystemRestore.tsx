@@ -1,14 +1,13 @@
 "use client";
 import { WindowPropertiesProps } from "@/types/window-properties";
+import { database } from "@/lib/firebase";
+import { createDefaultDesktopState } from "@/lib/desktop-state";
 import { ref, set } from "firebase/database";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { database } from "../../../lib/firebase";
 import { systemSounds } from "../../../public/assets/audio";
 import * as Icons from "../../../public/assets/icons";
-import { DefaultWallpaper } from "../../../public/assets/wallpapers";
 import Window from "../Window";
-import { defaultIcons } from "@/context/DesktopContext";
 
 export default function SystemRestore({ id, isActive, isMaximized, isMinimized, zIndex, position, size }: WindowPropertiesProps) {
   const [isConfirming, setIsConfirming] = useState(false);
@@ -90,12 +89,7 @@ export default function SystemRestore({ id, isActive, isMaximized, isMinimized, 
         throw new Error("Firebase database is not initialized");
       }
 
-      // Reset desktop settings
-      await set(ref(database, "desktop/iconIds"), defaultIcons);
-      await set(ref(database, "desktop/iconSize"), "medium");
-      await set(ref(database, "desktop/iconArrangement"), "auto");
-      await set(ref(database, "desktop/wallpaper"), DefaultWallpaper.src);
-      await set(ref(database, "desktop/programs"), []);
+      await set(ref(database, "desktop/state"), createDefaultDesktopState());
 
       // Reset system settings
       await set(ref(database, "system/programs"), []);

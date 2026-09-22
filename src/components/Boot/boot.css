@@ -1,0 +1,88 @@
+/* ── Boot screen wrapper ─────────────────────────────────── */
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.5s ease-out;
+}
+
+.boot-screen.fade-out {
+  opacity: 0;
+}
+
+/* ── Centered window ─────────────────────────────────────── */
+.boot-window {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin-right: -50%;
+  transform: translate(-50%, -50%);
+}
+
+/* ── Progress bar container ──────────────────────────────── */
+.boot-loader-container {
+  position: relative;
+  width: 150px;
+  height: 18px;
+  border: 2px solid #b2b2b2;
+  border-radius: 7px;
+  margin: 0 auto;
+  padding: 2px 1px;
+  overflow: hidden;
+  font-size: 0;
+}
+
+.boot-loader-track {
+  position: absolute;
+  top: 2px;
+  left: 1px;
+  width: 178px;
+  height: 10px;
+  will-change: transform;
+  transform: translate3d(-29px, 0, 0);
+  animation: boot-loader 1.45s infinite steps(18, end);
+  background-repeat: no-repeat;
+  background-image:
+    linear-gradient(
+      to bottom,
+      #2838c7 0%,
+      #5979ef 17%,
+      #869ef3 32%,
+      #869ef3 45%,
+      #5979ef 59%,
+      #2838c7 100%
+    ),
+    linear-gradient(
+      to bottom,
+      #2838c7 0%,
+      #5979ef 17%,
+      #869ef3 32%,
+      #869ef3 45%,
+      #5979ef 59%,
+      #2838c7 100%
+    ),
+    linear-gradient(
+      to bottom,
+      #2838c7 0%,
+      #5979ef 17%,
+      #869ef3 32%,
+      #869ef3 45%,
+      #5979ef 59%,
+      #2838c7 100%
+    );
+  background-size: 9px 10px, 9px 10px, 9px 10px;
+  background-position: 0 0, 11px 0, 22px 0;
+}
+
+@keyframes boot-loader {
+  0% {
+    transform: translate3d(-29px, 0, 0);
+  }
+  100% {
+    transform: translate3d(149px, 0, 0);
+  }
+}

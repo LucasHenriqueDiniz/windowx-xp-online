@@ -18,13 +18,14 @@ const GoogleSearchPage: React.FC<GoogleSearchPageProps> = ({ onSearch }) => {
 
   return (
     <div className="h-full w-full flex flex-col items-center justify-center bg-white">
-      <Image
-        src="/assets/winXPassets/internetexplorer/google-logo.png"
-        alt="Google"
-        width={288}
-        height={95}
-        className="mb-4"
-      />
+      <div className="mb-4 text-[64px] font-bold leading-none tracking-[-0.06em]">
+        <span className="text-[#4285f4]">G</span>
+        <span className="text-[#ea4335]">o</span>
+        <span className="text-[#fbbc05]">o</span>
+        <span className="text-[#4285f4]">g</span>
+        <span className="text-[#34a853]">l</span>
+        <span className="text-[#ea4335]">e</span>
+      </div>
       <form onSubmit={handleSearch} className="w-full max-w-lg">
         <input
           type="text"
