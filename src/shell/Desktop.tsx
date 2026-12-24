@@ -1,10 +1,10 @@
 "use client";
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as Ptr } from "react";
-import { Icon } from "@/art/Sprite";
+import { Icon } from "@/art/Icon";
 import { Wallpaper } from "@/art/Wallpaper";
 import { CELL, layoutIcons } from "@/desktop/icons";
-import { DESKTOP_ICONS, PROGRAMS, type ProgramId } from "@/desktop/programs";
-import { isMin, topWindow, type Win } from "@/desktop/windows";
+import { DESKTOP_ICONS, type DesktopIcon, type ProgramId } from "@/desktop/programs";
+import { topWindow, type Win } from "@/desktop/windows";
 import { tr, useLang } from "@/lib/i18n";
 import { useSignal } from "@/lib/signal";
 import { Crash } from "./Crash";
@@ -27,15 +27,15 @@ const VIEWS: Record<ProgramId, React.LazyExoticComponent<React.ComponentType<{ w
   tasks: lazy(() => import("@/programs/Tasks")),
   cmd: lazy(() => import("@/programs/Cmd")),
   run: lazy(() => import("@/programs/Run")),
-  bin: lazy(() => import("@/programs/Bin")),
   restore: lazy(() => import("@/programs/Restore")),
   about: lazy(() => import("@/programs/About")),
+  error: lazy(() => import("@/programs/ErrorBox")),
 };
 
 const View = memo(function View({ win }: { win: Win }) {
   const Program = VIEWS[win.p];
-  return <Crash><Suspense fallback={<div className="loading"><span /></div>}><Program win={win} /></Suspense></Crash>;
-}, (a, b) => a.win.id === b.win.id && a.win.t === b.win.t);
+  return <Crash><Suspense fallback={<div className="loading" />}><Program win={win} /></Suspense></Crash>;
+}, (a, b) => a.win.id === b.win.id && a.win.t === b.win.t && a.win.v === b.win.v);
 
 function Windows() {
   const { session } = useShell();
@@ -49,27 +49,29 @@ function Windows() {
   ));
 }
 
-function DesktopIcons({ phone, area }: { phone: boolean; area: { w: number; h: number } }) {
+function DesktopIcons({ phone, area, onMenu }: { phone: boolean; area: { w: number; h: number }; onMenu: (at: { x: number; y: number }, items: MenuItem[]) => void }) {
   useLang();
   const { session } = useShell();
   const moved = useSignal(session.icons);
-  const closed = useSignal(session.closed);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const from = useRef<{ id: string; x: number; y: number } | null>(null);
   const [band, setBand] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const bandFrom = useRef<{ x: number; y: number } | null>(null);
 
-  const cols = Math.max(1, Math.floor((area.w - 8) / CELL.w));
-  const rows = Math.max(1, Math.floor((area.h - 8) / CELL.h));
-  // No celular os ícones correm em linhas; no computador, em colunas.
+  const icons = DESKTOP_ICONS.filter((i) => !moved[i.id]?.x);
+  const full = Object.values(moved).some((i) => i.x === 1);
+  const cols = Math.max(1, Math.floor(area.w / CELL.w));
+  const rows = Math.max(1, Math.floor(area.h / CELL.h));
+  // No celular os ícones correm em linhas; no computador, em colunas, com a Lixeira no canto de baixo.
   const cells = phone
-    ? Object.fromEntries(DESKTOP_ICONS.map((id, i) => [id, { c: i % 4, r: Math.floor(i / 4) }]))
-    : layoutIcons(DESKTOP_ICONS, moved, cols, rows);
+    ? Object.fromEntries(icons.map((icon, i) => [icon.id, { c: i % 4, r: Math.floor(i / 4) }]))
+    : layoutIcons(icons.map((i) => i.id), moved, cols, rows, "bin");
   const cellW = phone ? area.w / 4 : CELL.w;
-  const edge = phone ? 0 : 4;
+  const cellH = phone ? 94 : CELL.h;
+  const open = (icon: DesktopIcon) => session.open(icon.p, icon.v);
 
-  function drop(e: Ptr, id: ProgramId) {
+  function drop(e: Ptr, id: string) {
     const f = from.current;
     from.current = null;
     if (!f || !drag) return;
@@ -78,9 +80,21 @@ function DesktopIcons({ phone, area }: { phone: boolean; area: { w: number; h: n
     const c = Math.min(cols - 1, Math.max(0, Math.round(at.c + (e.clientX - f.x) / CELL.w)));
     const r = Math.min(rows - 1, Math.max(0, Math.round(at.r + (e.clientY - f.y) / CELL.h)));
     const there = Object.entries(cells).find(([other, cell]) => other !== id && cell.c === c && cell.r === r);
+    if (there?.[0] === "bin") return session.trashIcon(id, at);
     if (there) session.moveIcon(there[0], at.c, at.r);
     session.moveIcon(id, c, r);
   }
+
+  const menuOf = (icon: DesktopIcon): MenuItem[] => [
+    { label: tr("Abrir", "Open"), bold: true, onPick: () => open(icon) },
+    ...(icon.id === "bin" ? [{ label: tr("Esvaziar Lixeira", "Empty Recycle Bin"), off: !full, onPick: () => session.emptyBin() }] : []),
+    "-",
+    { label: tr("Criar atalho", "Create Shortcut"), off: true },
+    ...(icon.keep ? [] : [{ label: tr("Excluir", "Delete"), onPick: () => session.trashIcon(icon.id, cells[icon.id]) }]),
+    { label: tr("Renomear", "Rename"), off: true },
+    "-",
+    { label: tr("Propriedades", "Properties"), onPick: () => (icon.id === "computer" ? session.open("about") : open(icon)) },
+  ];
 
   return (
     <div
@@ -99,16 +113,16 @@ function DesktopIcons({ phone, area }: { phone: boolean; area: { w: number; h: n
         if (!f) return;
         const b = { x: Math.min(f.x, e.clientX), y: Math.min(f.y, e.clientY), w: Math.abs(e.clientX - f.x), h: Math.abs(e.clientY - f.y) };
         setBand(b);
-        setPicked(new Set(DESKTOP_ICONS.filter((id) => {
-          const x = edge + cells[id].c * cellW, y = 4 + cells[id].r * CELL.h;
-          return x < b.x + b.w && x + cellW > b.x && y < b.y + b.h && y + CELL.h > b.y;
+        setPicked(new Set(icons.map((i) => i.id).filter((id) => {
+          const x = cells[id].c * cellW, y = cells[id].r * cellH;
+          return x < b.x + b.w && x + cellW > b.x && y < b.y + b.h && y + cellH > b.y;
         })));
       }}
       onPointerUp={() => { bandFrom.current = null; setBand(null); }}
     >
-      {DESKTOP_ICONS.map((id) => {
+      {icons.map((icon) => {
+        const { id } = icon;
         const cell = cells[id];
-        const name = PROGRAMS[id].name();
         const moving = drag?.id === id ? drag : null;
         return (
           <button
@@ -116,8 +130,9 @@ function DesktopIcons({ phone, area }: { phone: boolean; area: { w: number; h: n
             type="button"
             data-icon={id}
             className={`icon${picked.has(id) ? " picked" : ""}${moving ? " moving" : ""}`}
-            style={{ width: cellW, height: CELL.h, transform: `translate(${edge + cell.c * cellW + (moving?.dx ?? 0)}px, ${4 + cell.r * CELL.h + (moving?.dy ?? 0)}px)` }}
+            style={{ width: cellW, height: cellH, transform: `translate(${cell.c * cellW + (moving?.dx ?? 0)}px, ${cell.r * cellH + (moving?.dy ?? 0)}px)` }}
             onPointerDown={(e) => {
+              session.blurredAt.set(session.shared.now());
               setPicked(e.ctrlKey || e.metaKey ? new Set([...picked, id]) : new Set([id]));
               if (phone || e.button !== 0) return;
               from.current = { id, x: e.clientX, y: e.clientY };
@@ -131,11 +146,13 @@ function DesktopIcons({ phone, area }: { phone: boolean; area: { w: number; h: n
             }}
             onPointerUp={(e) => drop(e, id)}
             onPointerCancel={() => { from.current = null; setDrag(null); }}
-            onClick={(e) => (phone || e.detail === 0) && session.open(id)}
-            onDoubleClick={() => !phone && session.open(id)}
+            onClick={(e) => (phone || e.detail === 0) && open(icon)}
+            onDoubleClick={() => !phone && open(icon)}
+            onKeyDown={(e) => { if (e.key === "Delete") session.trashIcon(id, cell); }}
+            onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onMenu({ x: e.clientX, y: e.clientY }, menuOf(icon)); }}
           >
-            <Icon name={id === "bin" && closed.length ? "binfull" : PROGRAMS[id].icon} size={44} />
-            <span>{name}</span>
+            <i className={icon.shortcut ? "shortcut" : ""}><Icon name={id === "bin" && full ? "binfull" : icon.icon} size={phone ? 48 : 32} /></i>
+            <span>{icon.name()}</span>
           </button>
         );
       })}
@@ -150,7 +167,7 @@ export function Desktop() {
   const shake = useSignal(session.shake);
   const ref = useRef<HTMLDivElement>(null);
   const area = useSignal(session.area);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -176,20 +193,31 @@ export function Desktop() {
     const base = ref.current?.getBoundingClientRect();
     if (!base) return;
     const down = e.buttons > 0;
-    const win = (e.target as Element).closest?.<HTMLElement>('[data-win^="s:"]');
+    const win = (e.target as Element).closest?.<HTMLElement>("[data-win]");
     if (win) {
-      const r = win.getBoundingClientRect();
-      session.pointer(((e.clientX - r.left) / r.width) * 1000, ((e.clientY - r.top) / r.height) * 1000, win.dataset.win!.slice(2), down);
+      // Sobre o papel do Paint ou as casas do Campo minado, vale a posição ali: a janela muda de forma no celular, o papel não.
+      const ground = (e.target as Element).closest("[data-ground]");
+      const r = (ground ?? win).getBoundingClientRect();
+      session.pointer(((e.clientX - r.left) / r.width) * 1000, ((e.clientY - r.top) / r.height) * 1000, `${win.dataset.win}${ground ? "c" : ""}`, down);
     } else session.pointer(e.clientX - base.left, e.clientY - base.top, "d", down);
   }
 
-  const items: MenuItem[] = [
-    { label: tr("Alinhar ícones", "Line up icons"), onPick: () => session.resetIcons() },
-    { label: tr("Mostrar a área de trabalho", "Show the desktop"), onPick: () => session.minimizeAll(), off: !session.wins.get().some((w) => !isMin(w)) },
+  const items = (): MenuItem[] => [
+    { label: tr("Organizar ícones por", "Arrange Icons By"), sub: [
+      { label: tr("Nome", "Name"), onPick: () => session.resetIcons() },
+      { label: tr("Tipo", "Type"), onPick: () => session.resetIcons() },
+      "-",
+      { label: tr("Alinhar à grade", "Align to Grid"), mark: true, onPick: () => session.resetIcons() },
+    ] },
+    { label: tr("Atualizar", "Refresh"), onPick: () => session.balloon.set(null) },
     "-",
-    { label: tr("Novo desenho", "New drawing"), onPick: () => session.open("paint") },
-    { label: tr("Novo texto", "New text document"), onPick: () => session.open("notepad") },
-    { label: tr("Chamar a atenção de todos", "Nudge everyone"), onPick: () => void session.say("n"), off: session.kind === "solo" },
+    { label: tr("Colar", "Paste"), off: true },
+    { label: tr("Colar atalho", "Paste Shortcut"), off: true },
+    "-",
+    { label: tr("Novo", "New"), sub: [
+      { label: tr("Imagem de bitmap", "Bitmap Image"), icon: "paint", onPick: () => session.open("paint") },
+      { label: tr("Documento de texto", "Text Document"), icon: "textfile", onPick: () => session.open("notepad") },
+    ] },
     "-",
     { label: tr("Propriedades", "Properties"), onPick: () => session.open("display") },
   ];
@@ -202,16 +230,15 @@ export function Desktop() {
       onPointerDownCapture={track}
       onPointerUpCapture={track}
       onContextMenu={(e) => {
-        if ((e.target as Element).closest(".win")) return;
         e.preventDefault();
-        setMenu({ x: e.clientX, y: e.clientY });
+        if (!(e.target as Element).closest(".win")) setMenu({ x: e.clientX, y: e.clientY, items: items() });
       }}
     >
       <Wallpaper id={wall} />
-      <DesktopIcons phone={phone} area={area} />
+      <DesktopIcons phone={phone} area={area} onMenu={(at, list) => setMenu({ ...at, items: list })} />
       <Windows />
       <Cursors />
-      {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu key={`${menu.x},${menu.y}`} {...menu} onClose={() => setMenu(null)} />}
     </main>
   );
 }

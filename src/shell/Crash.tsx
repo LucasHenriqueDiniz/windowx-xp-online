@@ -1,6 +1,6 @@
 "use client";
 import { Component, type ReactNode } from "react";
-import { Icon } from "@/art/Sprite";
+import { Icon } from "@/art/Icon";
 import { tr } from "@/lib/i18n";
 
 /** Se um programa quebrar, só a janela dele para. A área de trabalho continua. */
@@ -14,10 +14,9 @@ export class Crash extends Component<{ children: ReactNode }, { broken: boolean 
   render() {
     if (!this.state.broken) return this.props.children;
     return (
-      <div className="crash" role="alert">
-        <Icon name="error" size={40} />
-        <p><strong>{tr("Este programa parou de funcionar.", "This program has stopped working.")}</strong>{tr("O resto continua aberto. Recarregar a página costuma resolver.", "Everything else is still open. Reloading the page usually fixes it.")}</p>
-        <button type="button" className="btn main" onClick={() => location.reload()}>{tr("Recarregar", "Reload")}</button>
+      <div className="message" role="alert">
+        <div className="words"><Icon name="error" size={32} /><p>{tr("Este programa encontrou um problema e precisou ser fechado. O resto continua aberto.", "This program has encountered a problem and needed to close. Everything else is still open.")}</p></div>
+        <div className="actions"><button type="button" className="btn main" onClick={() => location.reload()}>{tr("Recarregar", "Reload")}</button></div>
       </div>
     );
   }

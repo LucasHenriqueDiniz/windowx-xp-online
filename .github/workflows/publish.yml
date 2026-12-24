@@ -5,6 +5,12 @@ name: Publish
 
 on:
   workflow_dispatch:
+    inputs:
+      arte:
+        description: Arte do site (docs/arte.md)
+        type: choice
+        options: [original, propria]
+        default: original
 
 permissions:
   contents: read
@@ -25,7 +31,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      - run: npm run ${{ inputs.arte == 'propria' && 'build:propria' || 'build' }}
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

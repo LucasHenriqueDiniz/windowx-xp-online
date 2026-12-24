@@ -1,117 +1,83 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Sprite } from "@/art/Sprite";
-import { getLang, setLang, tr, useLang } from "@/lib/i18n";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Sprite } from "@/art/Icon";
+import { ArtStyle } from "@/art/Style";
+import { getLang, setLang, tr } from "@/lib/i18n";
 import { play } from "@/lib/sounds";
-import { displayName } from "@/sync/people";
+import { enterOnline, enterSolo, isRoomId } from "@/sync/enter";
+import { loadProfile, saveProfile } from "@/sync/people";
 import type { Session } from "@/sync/session";
-import { ShellProvider, type SystemAction } from "./context";
-import { Desktop } from "./Desktop";
-import { Login } from "./Login";
-import { BlueScreen, Boot, Off, Screensaver, ShutdownDialog } from "./Screens";
-import { Taskbar } from "./Taskbar";
+import type { Where } from "./context";
+import { Logon } from "./Logon";
+import { Room } from "./Room";
+import { Boot, Off, Welcome } from "./Screens";
 
-type Stage = "boot" | "login" | "desk" | "off" | "restart";
+type Stage = "boot" | "welcome" | "desk" | "logon" | "off";
 
-const PHONE = "(max-width: 700px), (max-height: 480px) and (pointer: coarse)";
-const watchPhone = (l: () => void) => {
-  const q = matchMedia(PHONE);
-  q.addEventListener("change", l);
-  return () => q.removeEventListener("change", l);
+const ON = "xp-online:on";
+/** Sem resposta neste tempo, a pessoa entra sozinha em vez de olhar para uma tela parada. */
+const PATIENCE = 12_000;
+
+const invited = (): Where => {
+  const id = new URLSearchParams(location.search).get("sala") ?? "";
+  return isRoomId(id) ? { roomId: id } : "plaza";
 };
-const usePhone = () => useSyncExternalStore(watchPhone, () => matchMedia(PHONE).matches, () => false);
 
-export const SAVER_KEY = "xp-online:saver";
-
-function Room({ session, onStage }: { session: Session; onStage: (s: Stage) => void }) {
-  useLang();
-  const phone = usePhone();
-  const [asking, setAsking] = useState(false);
-  const [saver, setSaver] = useState(false);
-  const [crash, setCrash] = useState(false);
-
-  const system = useCallback((action: SystemAction) => {
-    if (action === "shutdown") setAsking(true);
-    else if (action === "standby") setSaver(true);
-    else if (action === "crash") setCrash(true);
-    else onStage("login");
-  }, [onStage]);
-
-  const shell = useMemo(() => ({ session, system, phone }), [session, system, phone]);
-
-  const invite = useCallback(async () => {
-    const url = `${location.origin}${location.pathname}?sala=${session.roomId}`;
-    try {
-      if (phone && navigator.share) await navigator.share({ title: "XP Online", url });
-      else {
-        await navigator.clipboard.writeText(url);
-        session.tell(tr("Link copiado", "Link copied"), tr("Mande para os amigos. Quem abrir cai nesta sala.", "Send it to friends. Whoever opens it lands in this room."), "link");
-      }
-    } catch {
-      session.tell(tr("O link da sala é", "The room link is"), url, "link");
-    }
-  }, [phone, session]);
-
-  // Recado de boas-vindas, no lugar em que o XP dava os dele.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const hi = tr(`Olá, ${displayName(session.name, session.profile.avatar)}!`, `Hello, ${displayName(session.name, session.profile.avatar)}!`);
-      if (session.kind === "solo") session.tell(hi, tr("O que você fizer aqui fica guardado neste navegador.", "What you do here is saved in this browser."), "computer");
-      else if (session.kind === "plaza") session.tell(hi, tr("Os ícones e as janelas com o sinal de duas pessoas são de todos. Pode mexer.", "Icons and windows with the two-people mark belong to everyone. Go ahead."), "network");
-      else void invite();
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [session, invite]);
-
-  // Descanso depois de 4 minutos parado.
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const reset = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => localStorage.getItem(SAVER_KEY) !== "off" && setSaver(true), 4 * 60_000);
-    };
-    reset();
-    const events = ["pointermove", "pointerdown", "keydown"] as const;
-    events.forEach((e) => window.addEventListener(e, reset));
-    return () => {
-      clearTimeout(timer);
-      events.forEach((e) => window.removeEventListener(e, reset));
-    };
-  }, []);
-
-  const pick = useCallback((what: "standby" | "off" | "restart" | null) => {
-    setAsking(false);
-    if (what === "standby") setSaver(true);
-    else if (what) onStage(what);
-  }, [onStage]);
-
-  return (
-    <ShellProvider value={shell}>
-      <div className={`room${phone ? " phone" : ""}`}>
-        <Desktop />
-        <Taskbar onInvite={() => void invite()} />
-      </div>
-      {asking && <ShutdownDialog onPick={pick} />}
-      {saver && <Screensaver onDone={() => setSaver(false)} />}
-      {crash && <BlueScreen onDone={() => setCrash(false)} />}
-    </ShellProvider>
-  );
+/** O endereço guarda a sala de amigos, então recarregar a página volta para o mesmo lugar. */
+function keepAddress(session: Session) {
+  const url = new URL(location.href);
+  if (session.kind === "friends") url.searchParams.set("sala", session.roomId);
+  else url.searchParams.delete("sala");
+  if (url.href !== location.href) history.replaceState(null, "", url);
 }
 
+const enter = (where: Where) => {
+  const me = loadProfile();
+  saveProfile(me);
+  return where === "solo" ? Promise.resolve(enterSolo(me)) : enterOnline(me, where);
+};
+
 export function App() {
-  const [stage, setStage] = useState<Stage>(() => (sessionStorage.getItem("xp-online:on") ? "login" : "boot"));
+  const [stage, setStage] = useState<Stage>(() => (sessionStorage.getItem(ON) ? "welcome" : "boot"));
+  /** Já conectou, mas a tela de abertura ainda não terminou. */
+  const [ready, setReady] = useState<Session | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [lost, setLost] = useState(false);
+  const attempt = useRef(0);
 
-  useEffect(() => setLang(getLang()), []);
+  const connect = useCallback((where: Where) => {
+    const mine = ++attempt.current;
+    const current = () => attempt.current === mine;
+    setReady(null);
+    setLost(false);
+    const alone = () => {
+      if (!current()) return;
+      attempt.current++;
+      const solo = enterSolo(loadProfile());
+      setTimeout(() => solo.tell(tr("Um cabo de rede não está conectado", "A network cable is unplugged"), tr("Este computador está sem conexão, então só você está aqui. Clique neste ícone para tentar de novo.", "This computer is offline, so you are alone here. Click this icon to try again."), "connection"), 2500);
+      setReady(solo);
+    };
+    const giveUp = setTimeout(alone, PATIENCE);
+    enter(where).then(
+      (s) => { clearTimeout(giveUp); if (current()) setReady(s); else s.leave(); },
+      (e: Error) => {
+        clearTimeout(giveUp);
+        if (e.message !== "no-room") return alone();
+        if (!current()) return;
+        setLost(true);
+        setStage("logon");
+      },
+    );
+  }, []);
 
-  const go = useCallback((next: Stage) => {
-    if (next !== "desk") {
-      session?.leave();
-      setSession(null);
-    }
-    if (next === "off" || next === "restart") sessionStorage.removeItem("xp-online:on");
-    setStage(next);
-  }, [session]);
+  // Conecta enquanto a tela de ligar aparece. O React chama efeitos duas vezes em desenvolvimento.
+  const begun = useRef(false);
+  useEffect(() => {
+    setLang(getLang());
+    if (begun.current) return;
+    begun.current = true;
+    connect(invited());
+  }, [connect]);
 
   // Fechou a aba: sai da sala na hora.
   useEffect(() => {
@@ -121,20 +87,37 @@ export function App() {
     return () => window.removeEventListener("pagehide", bye);
   }, [session]);
 
-  const booted = useCallback(() => {
-    sessionStorage.setItem("xp-online:on", "1");
-    play("startup");
-    setStage("login");
-  }, []);
-  const turnOn = useCallback(() => setStage("boot"), []);
+  const leave = useCallback((next: Stage) => {
+    session?.leave();
+    setSession(null);
+    if (next === "off") sessionStorage.removeItem(ON);
+    setStage(next);
+  }, [session]);
+
+  const booted = useCallback(() => setStage("welcome"), []);
+  const welcomed = useCallback(() => {
+    if (!ready) return;
+    play(sessionStorage.getItem(ON) ? "logon" : "startup");
+    sessionStorage.setItem(ON, "1");
+    keepAddress(ready);
+    setSession(ready);
+    setReady(null);
+    setStage("desk");
+  }, [ready]);
+  const go = useCallback((where: Where) => { connect(where); leave("welcome"); }, [connect, leave]);
+  const turnOn = useCallback(() => { connect("plaza"); setStage("boot"); }, [connect]);
+  const logoff = useCallback(() => { play("logoff"); leave("logon"); }, [leave]);
+  const turnOff = useCallback(() => leave("off"), [leave]);
 
   return (
     <>
+      <ArtStyle />
       <Sprite />
       {stage === "boot" && <Boot onDone={booted} />}
-      {stage === "login" && <Login onEnter={(s) => { setSession(s); setStage("desk"); }} onOff={() => go("off")} />}
-      {stage === "desk" && session && <Room session={session} onStage={go} />}
-      {(stage === "off" || stage === "restart") && <Off restart={stage === "restart"} onOn={turnOn} />}
+      {stage === "welcome" && <Welcome ready={!!ready} onDone={welcomed} />}
+      {stage === "logon" && <Logon lost={lost} onEnter={go} onOff={turnOff} />}
+      {stage === "desk" && session && <Room session={session} onEnter={go} onLogoff={logoff} onOff={turnOff} />}
+      {stage === "off" && <Off onOn={turnOn} />}
     </>
   );
 }

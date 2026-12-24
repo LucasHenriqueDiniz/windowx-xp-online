@@ -15,7 +15,7 @@ export function randomRoomId() {
 }
 
 export function enterSolo(profile: Profile): Session {
-  return new Session("solo", "solo", "me", profile, new LocalBackend("xp-online:solo"), new LocalBackend("xp-online:mine-solo"));
+  return new Session("solo", "solo", "me", profile, new LocalBackend("xp-online:solo-2"));
 }
 
 /**
@@ -24,7 +24,7 @@ export function enterSolo(profile: Profile): Session {
  */
 export async function enterOnline(profile: Profile, where: "plaza" | "mine" | { roomId: string }): Promise<Session> {
   const [{ signIn, drop, FirebaseBackend }, { get, ref, set, update }] = await Promise.all([import("./firebase"), import("firebase/database")]);
-  const account = await signIn().catch(() => {
+  const account = await signIn(where === "mine").catch(() => {
     throw new Error("network" satisfies EnterError);
   });
   const { db, uid } = account;
@@ -59,8 +59,7 @@ export async function enterOnline(profile: Profile, where: "plaza" | "mine" | { 
     pending = link;
     session?.link.set(link);
   });
-  const mine = new LocalBackend(`xp-online:mine-${kind}`, () => backend.now());
-  session = new Session(kind, roomId, uid, profile, backend, mine, () => backend.removeOnLeave(`people/${uid}`));
+  session = new Session(kind, roomId, uid, profile, backend, (path) => backend.removeOnLeave(path));
   session.link.set(pending);
   return session;
 }

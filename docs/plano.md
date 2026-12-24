@@ -1,33 +1,38 @@
 # Plano
 
-O que o site pode virar, em ordem de valor. "Esforço" é o trabalho de fazer e testar; onde há gasto de dinheiro, está escrito.
+## A ideia
 
-## Vale investir?
+Um Windows XP só, igual ao de verdade, com todo mundo mexendo nele ao mesmo tempo. Alguém abre o Campo minado e dez pessoas clicam. Alguém abre o Paint e ninguém consegue desenhar em paz. É para dar errado.
 
-**Como projeto de portfólio e brincadeira, sim.** É raro: há muitos clones do XP, quase nenhum em que duas pessoas mexem na mesma tela. Dá um ótimo vídeo de 20 segundos.
+Três regras saem disso:
 
-**Como negócio, não.** O nome e o visual são da Microsoft, então vender, pôr anúncio ou crescer muito aumenta o risco sem dar um caminho claro de receita. E visita por saudade é de uma vez só: a pessoa ri, mostra para um amigo e não volta toda semana.
+1. **Quem abre o site cai direto na bagunça.** Sem tela de escolha. "Minha sala" e "Só eu" existem, mas atrás do logoff.
+2. **Fiel ao XP.** Quando houver dúvida entre bonito e igual, igual.
+3. **A bagunça passa.** A cada 20 minutos vem a tela azul para todos, e ele volta arrumado.
 
-O ponto fraco é a **praça vazia**: quem chega sozinho não vê a graça. Por isso a sala por link vem antes de tudo.
+## O que segura o caos
+
+| Risco | O que segura |
+| --- | --- |
+| Encher de janelas | 16 no total, e cada pessoa abre uma a cada 300 ms |
+| Derrubar o computador sem parar | Um reinício a cada 5 minutos |
+| Escrever ofensa, link ou mandar imagem | O banco só aceita números e itens de listas prontas |
+| Encher o banco | O reinício apaga tudo; cada folha do Paint tem 1000 traços |
+| Um desenho feio no Paint | Nada, além do reinício. Desenho livre é a graça, e é o risco que sobra |
 
 ## Próximos passos
 
 | # | Passo | Por que | Esforço |
 | --- | --- | --- | --- |
-| 1 | Publicar as regras do banco e esta versão | Troca o site de 2025 por um que funciona | Pequeno, precisa da conta do Firebase |
-| 2 | Vídeo curto de duas pessoas na mesma tela, no README e no portfólio | É o que faz alguém entender e clicar | Pequeno |
-| 3 | Imagem de compartilhamento com o nome de quem convidou ("Duda chamou você") | O link é o principal jeito de alguém chegar. Hoje a imagem é a mesma para todos | Médio: precisa de uma função no servidor |
-| 4 | Paciência, com as cartas pulando no fim | O programa mais lembrado do XP, e combina com jogar junto | Médio |
-| 5 | Desafio do dia no Campo Minado, com o mesmo tabuleiro para todos | Dá um motivo para voltar amanhã | Médio |
-| 6 | Limpar salas sem uso há meses | O plano grátis guarda 1 GB. Cada sala é pequena, então não é urgente | Pequeno, com tarefa agendada no GitHub |
-| 7 | Limite de pessoas por sala, com fila | Só se a praça encher: o plano grátis aceita 100 conexões | Médio |
+| 1 | Publicar | Hoje ele só existe em prévia | Pequeno, precisa da conta do Firebase |
+| 2 | Paciência, com as cartas pulando no fim | O programa mais lembrado do XP. As cartas já estão no repositório | Médio |
+| 3 | Ferramentas que faltam no Paint: selecionar, curva, polígono | Aparecem apagadas | Médio |
+| 4 | Vídeo curto no README | É o que faz alguém entender e clicar | Pequeno |
+| 5 | Mais de um Windows quando encher | O plano grátis aceita 100 conexões | Médio |
+| 6 | Apagar salas de amigos sem uso há meses | O plano grátis guarda 1 GB | Pequeno |
 
-## O que eu não faria
+## O que não entra
 
-- **Texto livre ou desenho na praça.** Exige moderação todos os dias.
-- **Conta com e-mail.** Traz dado pessoal e obrigação de cuidar dele, sem melhorar a brincadeira.
-- **Usar ícones, sons ou imagens do Windows.** Ver abaixo.
-
-## Desenhos, sons e nome
-
-Ícones, papéis de parede, retratos, sons e músicas são próprios, e devem continuar assim: nada de arquivo tirado do Windows. O nome dentro do sistema é "XP Online". O título da página e o do repositório ainda dizem "Windows XP Online"; Windows é marca da Microsoft, e trocar por "XP Online" é o caminho mais seguro se o site crescer.
+- **Texto livre no Windows de todos.** Exige moderação todos os dias. O Bloco de notas de lá escreve um texto pronto, uma letra por tecla.
+- **Conta com e-mail.** Traz dado pessoal, sem melhorar a brincadeira.
+- **Anúncio, venda ou doação.** A cara e o nome são da Microsoft. Ver [arte.md](arte.md).

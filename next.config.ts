@@ -5,6 +5,7 @@ const config: NextConfig = {
   output: "export",
   // Para servir a prévia dentro de uma pasta: `BASE_PATH=/previa npm run build`.
   basePath: process.env.BASE_PATH || undefined,
+  env: { NEXT_PUBLIC_BASE_PATH: process.env.BASE_PATH ?? "" },
   trailingSlash: true,
   reactStrictMode: true,
   agentRules: false,

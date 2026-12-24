@@ -1,16 +1,16 @@
 import type { Patch } from "@/sync/backend";
 import { NOW, type Json } from "@/sync/tree";
-import { isProgram, PROGRAMS, type ProgramId } from "./programs";
+import { isProgram, PROGRAMS, type Program, type ProgramId } from "./programs";
 
 /** "n" normal, "x" maximizada, "m" minimizada, "mx" minimizada que volta maximizada. */
 export type WinState = "n" | "x" | "m" | "mx";
 
 export interface Win {
-  /** "s:w3" mora na sala, "m:w3" é só sua. */
+  /** O lugar dela na sala, de "w0" a "w15". */
   id: string;
-  slot: string;
-  mine: boolean;
   p: ProgramId;
+  /** O que está aberto dentro, em números: pasta do Explorer, site, texto. Nunca texto livre. */
+  v: string;
   x: number;
   y: number;
   w: number;
@@ -26,11 +26,16 @@ export const SLOTS = Array.from({ length: 16 }, (_, i) => `w${i}`);
 export const isMin = (w: Win) => w.s === "m" || w.s === "mx";
 export const isMax = (w: Win) => w.s === "x";
 
+const STATE = /^[0-9,]{0,60}$/;
+export const numbers = (v: string) => (v ? v.split(",").map(Number) : []);
+export const titleOf = (w: Pick<Win, "p" | "v">) => (PROGRAMS[w.p] as Program).title?.(numbers(w.v)) ?? PROGRAMS[w.p].name();
+export const iconOf = (w: Pick<Win, "p" | "v">) => (PROGRAMS[w.p] as Program).iconFor?.(numbers(w.v)) ?? PROGRAMS[w.p].icon;
+
 const num = (v: unknown, lo: number, hi: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null;
 
 /** Lê as janelas que vieram do banco e joga fora o que não fizer sentido. */
-export function readWins(raw: Json, mine: boolean): Win[] {
+export function readWins(raw: Json): Win[] {
   if (typeof raw !== "object" || raw === null) return [];
   const out: Win[] = [];
   for (const slot of SLOTS) {
@@ -39,7 +44,7 @@ export function readWins(raw: Json, mine: boolean): Win[] {
     const x = num(v.x, -4000, 8000), y = num(v.y, -100, 8000), w = num(v.w, 100, 4000), h = num(v.h, 80, 4000);
     if (x === null || y === null || w === null || h === null) continue;
     out.push({
-      id: `${mine ? "m" : "s"}:${slot}`, slot, mine, p: v.p, x, y, w, h,
+      id: slot, p: v.p, x, y, w, h, v: typeof v.v === "string" && STATE.test(v.v) ? v.v : "",
       s: v.s === "x" || v.s === "m" || v.s === "mx" ? v.s : "n",
       z: num(v.z, 0, Infinity) ?? 0, t: num(v.t, 0, Infinity) ?? 0,
       by: typeof v.by === "string" ? v.by : "", at: num(v.at, 0, Infinity) ?? 0,
@@ -48,7 +53,7 @@ export function readWins(raw: Json, mine: boolean): Win[] {
   return out;
 }
 
-export const freeSlot = (wins: Win[]) => SLOTS.find((s) => !wins.some((w) => w.slot === s)) ?? null;
+export const freeSlot = (wins: Win[]) => SLOTS.find((s) => !wins.some((w) => w.id === s)) ?? null;
 
 export interface Area {
   w: number;
@@ -73,16 +78,16 @@ export function placeWindow(p: ProgramId, count: number, area: Area) {
  * `born` identifica a janela enquanto ela existir. É um número daqui, e não o
  * carimbo do servidor, porque o carimbo muda de valor quando a resposta chega.
  */
-export function openPatch(slot: string, p: ProgramId, uid: string, box: { x: number; y: number; w: number; h: number }, born: number): Patch {
+export function openPatch(slot: string, p: ProgramId, uid: string, box: { x: number; y: number; w: number; h: number }, born: number, v = ""): Patch {
   return {
-    [`win/${slot}`]: { p, ...box, s: "n", z: NOW, t: Math.floor(born), by: uid, at: NOW },
+    [`win/${slot}`]: { p, ...box, s: "n", z: NOW, t: Math.floor(born), by: uid, at: NOW, ...(v && { v }) },
     [`app/${slot}`]: null,
   };
 }
 
 export const closePatch = (slot: string): Patch => ({ [`win/${slot}`]: null, [`app/${slot}`]: null });
 
-export function editPatch(slot: string, uid: string, change: Partial<Record<"x" | "y" | "w" | "h" | "s" | "z", Json>>): Patch {
+export function editPatch(slot: string, uid: string, change: Partial<Record<"x" | "y" | "w" | "h" | "s" | "z" | "v", Json>>): Patch {
   const patch: Patch = { [`win/${slot}/by`]: uid, [`win/${slot}/at`]: NOW };
   for (const [k, v] of Object.entries(change)) patch[`win/${slot}/${k}`] = typeof v === "number" ? Math.round(v) : (v ?? null);
   return patch;

@@ -31,3 +31,29 @@ export const TUNES: Tune[] = [
 
 export const STEPS = 32;
 export const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+
+/** Cada música toca quatro voltas. */
+export const LENGTH = STEPS * 4;
+const beat = (t: Tune) => 60 / t.bpm / 2;
+
+/**
+ * Em que ponto o disco está. A sala guarda só quando ele começou e em que faixa;
+ * cada navegador faz esta conta, e todos ouvem o mesmo trecho.
+ */
+export function needle(first: number, seconds: number): { track: number; step: number; wait: number } {
+  const total = TUNES.reduce((sum, t) => sum + LENGTH * beat(t), 0);
+  let left = ((seconds % total) + total) % total;
+  let track = first;
+  while (left >= LENGTH * beat(TUNES[track])) {
+    left -= LENGTH * beat(TUNES[track]);
+    track = (track + 1) % TUNES.length;
+  }
+  const step = Math.ceil(left / beat(TUNES[track]));
+  return { track, step, wait: step * beat(TUNES[track]) - left };
+}
+
+/** Minutos e segundos de uma faixa. */
+export const lasts = (t: Tune) => {
+  const s = Math.round(LENGTH * beat(t));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};

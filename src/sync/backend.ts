@@ -21,7 +21,7 @@ export interface Backend {
   /** Grava só se o lugar estiver vazio. */
   claim(path: string, value: Json): Promise<boolean>;
   /** Muda um valor a partir do que está lá agora, mesmo que outra pessoa mexa no mesmo instante. */
-  change(path: string, next: (current: Json) => Json): Promise<boolean>;
+  change(path: string, next: (current: Json) => Json, showNow?: boolean): Promise<boolean>;
   watch(path: string, cb: (value: Json) => void): () => void;
   watchChildren(path: string, w: ChildWatcher): () => void;
   close(): void;

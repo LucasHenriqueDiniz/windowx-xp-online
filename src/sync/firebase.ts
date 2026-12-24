@@ -1,8 +1,9 @@
-import { deleteApp, initializeApp, type FirebaseApp } from "firebase/app";
+import { deleteApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import {
   browserLocalPersistence,
   connectAuthEmulator,
   indexedDBLocalPersistence,
+  inMemoryPersistence,
   initializeAuth,
   signInAnonymously,
 } from "firebase/auth";
@@ -41,11 +42,21 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-/** Entra com conta anônima. Falha se a rede cair ou se o login anônimo estiver desligado no Firebase. */
-export async function signIn(): Promise<Account> {
-  const app = initializeApp(useEmulator ? { ...firebaseConfig, projectId: "demo-xp", databaseURL: "https://demo-xp-default-rtdb.firebaseio.com" } : firebaseConfig, `xp-${Date.now()}`);
+/** A última saída ainda pode estar terminando. */
+let leaving: Promise<void> = Promise.resolve();
+
+/**
+ * Entra com conta anônima. Falha se a rede cair ou se o login anônimo estiver desligado no Firebase.
+ *
+ * `keep`: a conta fica guardada neste navegador, para a pessoa voltar à mesma sala dela. O login é
+ * guardado pelo nome do app. Sem isso, cada aba é outra pessoa, e dá para testar o site em duas abas.
+ */
+export async function signIn(keep = false): Promise<Account> {
+  await leaving;
+  const saved = keep && !getApps().some((a) => a.name === "xp-minha");
+  const app = initializeApp(useEmulator ? { ...firebaseConfig, projectId: "demo-xp", databaseURL: "https://demo-xp-default-rtdb.firebaseio.com" } : firebaseConfig, saved ? "xp-minha" : `xp-${Date.now()}`);
   try {
-    const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+    const auth = initializeAuth(app, { persistence: saved ? [indexedDBLocalPersistence, browserLocalPersistence] : inMemoryPersistence });
     const db = getDatabase(app);
     if (useEmulator) {
       connectAuthEmulator(auth, `http://${location.hostname}:9099`, { disableWarnings: true });
@@ -111,9 +122,9 @@ export class FirebaseBackend implements Backend {
     }
   }
 
-  async change(path: string, next: (current: Json) => Json) {
+  async change(path: string, next: (current: Json) => Json, showNow = false) {
     try {
-      return (await runTransaction(this.at(path), next, { applyLocally: false })).committed;
+      return (await runTransaction(this.at(path), next, { applyLocally: showNow })).committed;
     } catch {
       return false;
     }
@@ -146,7 +157,7 @@ export class FirebaseBackend implements Backend {
     // Já saí por conta própria. Sem isto, a queda desta conexão tiraria da sala quem voltou logo em seguida.
     onDisconnect(root).cancel().catch(() => {});
     // Dá tempo de a saída chegar ao servidor.
-    setTimeout(() => drop(this.account), 400);
+    leaving = new Promise((done) => setTimeout(() => { drop(this.account); done(); }, 400));
   }
 }
 

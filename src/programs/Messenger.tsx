@@ -1,21 +1,23 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/art/Avatar";
+import { Icon } from "@/art/Icon";
 import type { Win } from "@/desktop/windows";
-import { tr } from "@/lib/i18n";
+import { tr, useLang } from "@/lib/i18n";
 import { useSignal } from "@/lib/signal";
 import { useShell } from "@/shell/context";
+import { MenuBar } from "@/shell/Menu";
 import { CANNED } from "@/sync/chat";
-import { COLORS, displayName } from "@/sync/people";
+import { displayName } from "@/sync/people";
 
 export default function Messenger({ win }: { win: Win }) {
-  const { session } = useShell();
+  useLang();
+  const { session, system, enter } = useShell();
   const people = useSignal(session.people);
   const chat = useSignal(session.chat);
   const [text, setText] = useState("");
   const [rest, setRest] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const solo = session.kind === "solo";
   const plaza = session.kind === "plaza";
 
   useEffect(() => {
@@ -28,44 +30,51 @@ export default function Messenger({ win }: { win: Win }) {
     setRest(true);
     const ok = await session.say(kind, value);
     if (ok && kind === "t") setText("");
-    if (!ok) session.tell(tr("Calma aí", "Easy there"), tr("Espere um instante antes de mandar outra.", "Wait a moment before sending another."), "warning");
+    if (!ok) session.tell("Windows Messenger", tr("Espere um instante antes de mandar outra mensagem.", "Wait a moment before sending another message."), "warning");
     setTimeout(() => setRest(false), 900);
   }
 
-  if (solo) {
+  const menus = <MenuBar menus={[
+    [tr("Arquivo", "File"), [{ label: tr("Fechar", "Close"), onPick: () => session.close(win.id) }]],
+    [tr("Ações", "Actions"), [{ label: tr("Chamar a atenção", "Send a nudge"), off: session.kind === "solo", onPick: () => void send("n") }, ...(session.kind === "friends" ? [{ label: tr("Chamar amigos…", "Invite friends…"), onPick: () => system("invite") }] : [])]],
+    [tr("Ajuda", "Help"), [{ label: tr("Sobre o Windows Messenger", "About Windows Messenger"), onPick: () => session.open("about") }]],
+  ]} />;
+
+  if (session.kind === "solo") {
     return (
-      <div className="msn empty">
-        <Avatar a={session.profile.avatar} size={72} />
-        <p>{tr("Você está sozinho neste computador. Para conversar, troque de sala no menu iniciar.", "You are alone on this computer. To chat, change rooms from the start menu.")}</p>
+      <div className="msn">
+        {menus}
+        <div className="signin"><Icon name="messenger" size={48} /><p>{tr("Você não está conectado.", "You are not signed in.")}</p><button type="button" className="link" onClick={() => enter("plaza")}>{tr("Clique aqui para entrar no Windows de todo mundo", "Click here to sign in to everyone's Windows")}</button></div>
       </div>
     );
   }
 
   return (
-    <div className="msn" data-win-id={win.id}>
-      <ul className="roster" aria-label={tr("Na sala", "In the room")}>
-        {people.map((p) => (
-          <li key={p.uid} title={displayName(p.n, p.a)}>
-            <Avatar a={p.a} size={34} /><span style={{ color: COLORS[p.c] }}>{displayName(p.n, p.a)}{p.uid === session.uid && <small>{tr("você", "you")}</small>}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="log" role="log">
-        {!chat.length && <p className="hint">{tr("Ninguém falou nada ainda. Puxe assunto.", "Nobody has said anything yet. Say hi.")}</p>}
-        {chat.map((m) => (
-          m.kind === "nudge"
-            ? <p key={`${m.i}-${m.at}`} className="nudge">{m.by === session.uid ? tr("Você chamou a atenção de todos.", "You nudged everyone.") : tr(`${displayName(m.n, m.a)} chamou a atenção.`, `${displayName(m.n, m.a)} sent a nudge.`)}</p>
-            : <p key={`${m.i}-${m.at}`}><strong>{tr(`${displayName(m.n, m.a)} diz:`, `${displayName(m.n, m.a)} says:`)}</strong>{m.text}</p>
-        ))}
-        <div ref={end} />
+    <div className="msn">
+      {menus}
+      <p className="to"><Icon name="messenger" size={16} />{tr("Para:", "To:")} <b>{plaza ? tr("todo mundo neste computador", "everyone on this computer") : tr("quem está nesta sala", "everyone in this room")}</b></p>
+      <div className="talk">
+        <div className="log" role="log">
+          {!chat.length && <p className="note">{tr("Ninguém falou nada ainda.", "Nobody has said anything yet.")}</p>}
+          {chat.map((m) => (
+            m.kind === "nudge"
+              ? <p key={`${m.i}-${m.at}`} className="note">{m.by === session.uid ? tr("Você acabou de chamar a atenção.", "You have just sent a nudge.") : tr(`${displayName(m.n, m.a)} acabou de chamar a sua atenção.`, `${displayName(m.n, m.a)} has just sent you a nudge.`)}</p>
+              : <p key={`${m.i}-${m.at}`}><strong>{tr(`${displayName(m.n, m.a)} diz:`, `${displayName(m.n, m.a)} says:`)}</strong>{m.text}</p>
+          ))}
+          <div ref={end} />
+        </div>
+        <ul aria-label={tr("On-line", "Online")}>
+          <li className="head">{tr("On-line", "Online")} ({people.length})</li>
+          {people.map((p) => <li key={p.uid}><Avatar a={p.a} size={24} /><span>{displayName(p.n, p.a)}{p.uid === session.uid && <small>{tr("você", "you")}</small>}</span></li>)}
+        </ul>
       </div>
       <div className="say">
-        <button type="button" className="btn shake" disabled={rest} onClick={() => void send("n")}>{tr("Chamar a atenção", "Nudge")}</button>
+        <button type="button" className="shake" disabled={rest} onClick={() => void send("n")}><Icon name="alert" size={16} />{tr("Chamar a atenção", "Nudge")}</button>
         {plaza ? (
           <div className="canned">{Object.entries(CANNED).map(([id, label]) => <button key={id} type="button" disabled={rest} onClick={() => void send("c", id)}>{label()}</button>)}</div>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) void send("t", text.trim()); }}>
-            <input value={text} maxLength={240} onChange={(e) => setText(e.target.value)} placeholder={tr("Escreva uma mensagem", "Type a message")} aria-label={tr("Mensagem", "Message")} />
+            <input value={text} maxLength={240} onChange={(e) => setText(e.target.value)} aria-label={tr("Mensagem", "Message")} />
             <button type="submit" className="btn" disabled={rest || !text.trim()}>{tr("Enviar", "Send")}</button>
           </form>
         )}

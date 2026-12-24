@@ -2,13 +2,16 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@/sync/session";
 import type { Json } from "@/sync/tree";
-import type { Win } from "@/desktop/windows";
+import { numbers, type Win } from "@/desktop/windows";
 
-export type SystemAction = "shutdown" | "logoff" | "standby" | "crash";
+/** "Contas" deste Windows: o de todos, a sala da pessoa, só ela, ou a sala de um amigo. */
+export type Where = "plaza" | "mine" | "solo" | { roomId: string };
+export type SystemAction = "shutdown" | "logoff" | "standby" | "crash" | "account" | "invite";
 
 interface Shell {
   session: Session;
   system: (action: SystemAction) => void;
+  enter: (where: Where) => void;
   phone: boolean;
 }
 
@@ -22,20 +25,17 @@ export function useShell() {
   return shell;
 }
 
-/** Lugar onde mora o conteúdo de uma janela: na sala, se ela é dividida; aqui, se é só sua. */
-export function useAppData(win: Win) {
-  const { session } = useShell();
-  const backend = win.mine ? session.mine : session.shared;
-  const base = `app/${win.slot}`;
-  return { backend, base };
-}
-
-/** Um valor do conteúdo da janela, sempre igual para todos que a dividem. */
+/** Um valor do conteúdo da janela, sempre igual para todos na sala. */
 export function useAppValue(win: Win, key: string): [Json, (value: Json) => void] {
   const { session } = useShell();
-  const { backend, base } = useAppData(win);
-  const path = `${base}/${key}`;
+  const path = `app/${win.id}/${key}`;
   const [value, setValue] = useState<Json>(null);
-  useEffect(() => backend.watch(path, setValue), [backend, path]);
-  return [value, (v) => { session.touch(win.id); void backend.patch({ [path]: v }); }];
+  useEffect(() => session.shared.watch(path, setValue), [session, path]);
+  return [value, (v) => { session.touch(win.id); void session.shared.patch({ [path]: v }); }];
+}
+
+/** Os números que dizem o que está aberto na janela, e como trocá-los para todos. */
+export function useView(win: Win): [number[], (...v: number[]) => void] {
+  const { session } = useShell();
+  return [numbers(win.v), (...v) => session.edit(win.id, { v: v.length ? v.join(",") : null })];
 }

@@ -1,8 +1,10 @@
 # Créditos
 
 - **Moldura das janelas, barra de tarefas e menu iniciar:** o CSS partiu do projeto [winXP](https://github.com/ShizukuIchi/winXP), de ShizukuIchi, sob licença MIT, e foi reescrito.
-- **Ícones, retratos, papéis de parede, sons e músicas:** feitos para este projeto. Ver `src/art`, `src/lib/sounds.ts` e `src/programs/tunes.ts`. Não há arquivo da Microsoft.
-- **Internet de 2002:** as páginas antigas vêm do [Internet Archive](https://web.archive.org).
+- **Ícones, sons, papéis de parede, retratos, ponteiros e letra do Windows XP:** pertencem à Microsoft Corporation. Ficam todos em `public/xp`, e a licença deste repositório não vale para eles. Como trocar pela arte própria: [docs/arte.md](docs/arte.md).
+- **Arte própria, músicas do Media Player e ferramentas do Paint:** feitas para este projeto. Ver `src/art/own`, `src/programs/tunes.ts` e `src/programs/PaintIcon.tsx`.
+- **Cores e medidas da interface:** conferidas com as fotos do Windows XP da [GUIdebook](https://guidebookgallery.org).
+- **Internet Explorer:** as páginas antigas vêm do [Internet Archive](https://web.archive.org).
 
 Projeto de fã, sem ligação com a Microsoft. Windows é marca da Microsoft Corporation.
 

@@ -1,34 +1,16 @@
 /**
- * Teste no navegador, com gente de verdade na sala: duas pessoas no computador e uma no celular.
+ * Teste no navegador, com gente de verdade no mesmo Windows: duas pessoas no computador e uma no celular.
  * Roda dentro do emulador (`npm run test:e2e`) e nunca fala com o banco de verdade.
  */
-import { createServer } from "node:http";
-import { mkdir, readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { serve } from "./serve.mjs";
 
 const OUT = "test-results";
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
 const DB = `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST ?? "127.0.0.1:9000"}`;
 const NS = "demo-xp-default-rtdb";
 
-// Os mesmos cabeçalhos que o Firebase Hosting manda, só com o emulador liberado.
-const { hosting } = JSON.parse(await readFile("firebase.json", "utf8"));
-const headers = Object.fromEntries(hosting.headers.find((h) => h.source === "**").headers.map((h) => [
-  h.key, h.value.replace("connect-src", "connect-src http://localhost:* ws://localhost:*").replace("script-src", "script-src http://localhost:*").replace("frame-src", "frame-src http://localhost:*"),
-]));
-
-const server = createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));
-  const file = join("out", path.endsWith("/") ? `${path}index.html` : path);
-  try {
-    const body = await readFile(file);
-    res.writeHead(200, { ...headers, "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body);
-  } catch {
-    res.writeHead(404, { ...headers, "content-type": TYPES[".html"] }).end(await readFile("out/404.html"));
-  }
-});
-await new Promise((r) => server.listen(process.env.E2E_URL ? 0 : 4621, "127.0.0.1", r));
+const server = process.env.E2E_URL ? null : await serve(4621, "127.0.0.1");
 const SITE = process.env.E2E_URL ?? "http://localhost:4621/";
 
 const admin = (path, method = "GET", body) =>
@@ -84,18 +66,35 @@ const until = async (test, ms = 8000) => {
 };
 const shot = (page, file) => page.screenshot({ path: `${OUT}/${file}.png` });
 const boxOf = (page, sel) => page.locator(sel).boundingBox();
-const open = async (page, id) => {
-  const icon = page.locator(`[data-icon=${id}]`);
-  await (page.phone ? icon.tap() : icon.dblclick());
+const open = async (page, icon, id = icon) => {
+  const at = page.locator(`[data-icon=${icon}]`);
+  await (page.phone ? at.tap() : at.dblclick());
   await page.waitForSelector(`[data-program=${id}] .body > :not(.loading)`);
 };
-/** Traz para a frente pela barra de tarefas, porque outra janela pode estar por cima. */
-const front = async (page, id, name) => {
-  if (await page.locator(`[data-program=${id}].active`).count()) return;
-  await page.locator(".taskbar button", { hasText: name }).click();
-  await page.waitForSelector(`[data-program=${id}].active`);
+const close = async (page, id) => {
+  await page.locator(`[data-program=${id}] .b-close`).first().click();
+  await until(async () => (await page.locator(`[data-program=${id}]`).count()) === 0);
 };
-
+const ready = (page) => page.waitForSelector(".taskbar");
+/** Aperta uma tecla da calculadora pelo que está escrito nela. */
+const key = (page, label) => page.locator("[data-program=calc] .body button").filter({ hasText: new RegExp(`^${label.replace(/[*+./]/g, "\\$&")}$`) }).click();
+/** Resumo do desenho: se dois navegadores dão o mesmo número, o papel está igual ponto a ponto. */
+const drawing = (page) => page.evaluate(() => {
+  const c = document.querySelector(".paint canvas");
+  const d = new Uint32Array(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.buffer);
+  let sum = 0, ink = 0;
+  for (const dot of d) { sum = (Math.imul(sum, 31) + dot) >>> 0; if (dot !== 0xffffffff) ink++; }
+  return { sum, ink };
+});
+const sameDrawing = (...pages) => until(async () => new Set((await Promise.all(pages.map(drawing))).map((d) => d.sum)).size === 1);
+const draw = async (page, points) => {
+  const at = await boxOf(page, ".paint canvas"), scale = at.width / 640;
+  await page.mouse.move(at.x + points[0][0] * scale, at.y + points[0][1] * scale);
+  await page.mouse.down();
+  for (const [x, y] of points.slice(1)) await page.mouse.move(at.x + x * scale, at.y + y * scale, { steps: 2 });
+  await page.mouse.up();
+};
+const circle = (x, y, r) => Array.from({ length: 25 }, (_, i) => [x + Math.cos(i / 4) * r, y + Math.sin(i / 4) * r]);
 await mkdir(OUT, { recursive: true });
 await admin("", "PUT", null);
 
@@ -105,26 +104,28 @@ await check("robots, mapa do site e página que não existe", async () => {
   const seen = await Promise.all(["robots.txt", "sitemap.xml", "nao-existe"].map(async (p) => { const r = await fetch(SITE + p); return [r.status, (await r.text()).slice(0, 9)].join(" "); }));
   if (seen[0] !== "200 User-Agen" || !seen[1].startsWith("200 <?xml") || !seen[2].startsWith("404 <!DOCTYPE".slice(0, 12))) throw new Error(seen.join(" | "));
 });
-console.log("Praça pública");
+console.log("O Windows de todos");
 const ana = await person("ana");
 const bia = await person("bia");
-for (const p of [ana, bia]) {
-  await p.goto(SITE);
-  await p.click("[data-enter=plaza]");
-}
-await check("as duas entram e se enxergam", async () => {
-  for (const p of [ana, bia]) await until(async () => (await p.locator(".net b").textContent()) === "2");
+const caio = await person("caio", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+caio.phone = true;
+const everyone = [ana, bia, caio];
+await check("quem abre o site cai direto na área de trabalho, junto com os outros", async () => {
+  for (const p of everyone) await p.goto(SITE);
+  for (const p of everyone) await ready(p);
+  for (const p of everyone) await until(async () => (await p.locator(".net b").textContent()) === "3");
 });
 await check("a seta de uma aparece na tela da outra, no lugar certo", async () => {
   await ana.mouse.move(500, 300);
   await ana.mouse.move(700, 420, { steps: 10 });
   await until(async () => {
-    const at = await bia.locator(".cursor.on").boundingBox().catch(() => null);
-    return at && Math.abs(at.x - 700) < 8 && Math.abs(at.y - 420) < 8;
+    const at = await bia.locator(".cursor.on span").boundingBox().catch(() => null);
+    return at && Math.abs(at.x - 713) < 8 && Math.abs(at.y - 439) < 8;
   });
 });
-await check("janela aberta por uma aparece para a outra, e a outra arrasta", async () => {
+await check("janela aberta por uma aparece para todos, e a outra arrasta", async () => {
   await open(ana, "calc");
+  await caio.waitForSelector("[data-program=calc]");
   await bia.waitForSelector("[data-program=calc]");
   const from = await boxOf(bia, "[data-program=calc] header");
   await bia.mouse.move(from.x + 60, from.y + 12);
@@ -136,74 +137,173 @@ await check("janela aberta por uma aparece para a outra, e a outra arrasta", asy
     return Math.abs(b.x - from.x - 200) < 12 && Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2;
   });
 });
-await check("a conta feita por uma aparece na outra", async () => {
-  for (const key of ["7", "×", "6", "="]) await ana.locator("[data-program=calc] .pad button", { hasText: new RegExp(`^${key}$`) }).click();
-  await until(async () => (await bia.locator("[data-program=calc] output").textContent()) === "42");
+await check("uma calculadora só: a conta começa com uma e termina com a outra", async () => {
+  for (const k of ["7", "*"]) await key(ana, k);
+  await until(async () => JSON.stringify(await admin("rooms/praca/app")).includes("7|*|1"));
+  for (const k of ["6", "="]) await key(bia, k);
+  await until(async () => (await ana.locator("[data-program=calc] output").textContent()) === "42,");
+  // As duas apertando sem parar: nenhuma tecla se perde.
+  await key(ana, "C");
+  await Promise.all([ana, bia].map(async (p) => { for (let i = 0; i < 6; i++) await key(p, "1"); }));
+  for (const p of [ana, bia]) await until(async () => (await p.locator("[data-program=calc] output").textContent()) === "111111111111,");
+  await close(ana, "calc");
 });
-await check("Campo Minado em dupla", async () => {
+await check("três pessoas desenhando ao mesmo tempo no mesmo Paint", async () => {
+  await open(ana, "paint");
+  for (const p of everyone) await p.waitForSelector(".paint canvas");
+  await ana.click(".paint [aria-label=Pincel]");
+  await ana.click(".palette [data-color='16']");
+  await bia.click(".palette [data-color='20']");
+  await caio.tap(".palette [data-color='4']");
+  for (let round = 0; round < 3; round++) {
+    await Promise.all([draw(ana, circle(160 + round * 40, 160, 80)), draw(bia, circle(300 + round * 40, 200, 90)), draw(caio, circle(440, 180 + round * 30, 70))]);
+  }
+  await sameDrawing(...everyone);
+  if ((await drawing(ana)).ink < 4000) throw new Error("quase nada foi desenhado");
+});
+await check("o traço aparece para os outros antes de terminar", async () => {
+  const before = (await drawing(bia)).ink;
+  const at = await boxOf(ana, ".paint canvas");
+  await ana.mouse.move(at.x + 20, at.y + 380);
+  await ana.mouse.down();
+  await ana.mouse.move(at.x + 600, at.y + 380, { steps: 30 });
+  await until(async () => (await drawing(bia)).ink > before + 200, 3000);
+  await ana.mouse.up();
+  await sameDrawing(...everyone);
+});
+await check("balde, desfazer e folha nova valem para todos", async () => {
+  await bia.click(".paint [aria-label='Preencher com cor']");
+  const at = await boxOf(bia, ".paint canvas");
+  const before = await drawing(ana);
+  await bia.mouse.click(at.x + 5, at.y + 5);
+  await until(async () => (await drawing(caio)).ink > before.ink + 50000);
+  await sameDrawing(...everyone);
+  await bia.locator(".paint").press("Control+z");
+  await until(async () => (await drawing(ana)).sum === before.sum);
+  await shot(bia, "todos-paint-bia");
+  await shot(caio, "todos-paint-celular");
+  await caio.locator(".paint .menubar button", { hasText: "Arquivo" }).tap();
+  await caio.locator(".menu button", { hasText: "Novo" }).tap();
+  await until(async () => (await drawing(ana)).ink === 0);
+  await close(ana, "paint");
+});
+await check("um Campo Minado só, todo mundo clicando", async () => {
   await open(bia, "mines");
   await ana.waitForSelector("[data-program=mines] .cells");
   await ana.locator("[data-program=mines] [data-i='40']").click();
-  await until(async () => (await bia.locator("[data-program=mines] .c.open").count()) > 3);
+  for (const p of everyone) await until(async () => (await p.locator("[data-program=mines] .c.open").count()) > 3);
   const shut = await bia.locator("[data-program=mines] .c.shut").first().getAttribute("data-i");
   await bia.locator(`[data-program=mines] [data-i='${shut}']`).click({ button: "right" });
-  await until(async () => (await ana.locator(`[data-program=mines] [data-i='${shut}']`).getAttribute("class")).includes("flag"));
+  await until(async () => (await ana.locator(`[data-program=mines] [data-i='${shut}']`).getAttribute("data-look")) === "flag");
+  // Cada um clica em tudo que vê, ao mesmo tempo, até alguém pisar na bomba.
+  await Promise.all([ana, bia].map(async (p, n) => {
+    for (let i = n; i < 81; i += 2) if (await p.locator(`[data-program=mines] [data-i='${i}'][data-look=shut]`).count()) await p.locator(`[data-program=mines] [data-i='${i}']`).click();
+  }));
+  const looks = (p) => p.locator("[data-program=mines] .c").evaluateAll((all) => all.map((c) => c.dataset.look).join());
+  await until(async () => new Set(await Promise.all(everyone.map(looks))).size === 1);
+  if (!(await looks(ana)).includes("boom")) throw new Error("ninguém pisou na bomba");
+  await shot(ana, "todos-minas");
+  await close(bia, "mines");
+});
+await check("no Bloco de notas de todos, ninguém escreve o que quer", async () => {
+  await open(ana, "notepad");
+  await bia.waitForSelector(".notepad textarea");
+  await ana.locator(".notepad textarea").pressSequentially("segredo da ana", { delay: 15 });
+  await until(async () => (await bia.locator(".notepad textarea").inputValue()).length === 14);
+  await bia.locator(".notepad textarea").press("Backspace");
+  await until(async () => (await ana.locator(".notepad textarea").inputValue()).length === 13);
+  const room = JSON.stringify(await admin("rooms/praca"));
+  if (/segredo/.test(room) || /segredo/.test(await bia.locator(".notepad textarea").inputValue())) throw new Error("o texto digitado saiu daqui");
+  await close(ana, "notepad");
+});
+await check("Meu computador: uma navega, a outra vê", async () => {
+  await open(ana, "computer");
+  await bia.waitForSelector("[data-program=computer] [data-entry=disk]");
+  await bia.locator("[data-program=computer] [data-entry=disk]").dblclick();
+  await ana.waitForSelector("[data-program=computer] [data-entry=windows]");
+  await ana.locator("[data-program=computer] .tb button", { hasText: "Voltar" }).click();
+  await bia.waitForSelector("[data-program=computer] [data-entry=disk]");
+  await close(bia, "computer");
 });
 await check("frase pronta e chamar a atenção", async () => {
   await open(ana, "messenger");
+  await ana.locator("[data-program=messenger] .b-min").click();
+  await ana.locator(".taskbar nav button").first().click();
   await ana.locator(".canned button").first().click();
-  await bia.waitForSelector(".balloon:has-text('Oi!')");
+  await bia.waitForSelector(".log:has-text('Oi!')");
   await ana.waitForTimeout(1100);
   await ana.locator(".msn .shake").click();
   await bia.waitForSelector(".balloon:has-text('chamou a sua atenção')");
+  await ana.waitForTimeout(900); // a tela treme
+  await close(ana, "messenger");
 });
-await check("arrastar ícone vale para todos", async () => {
-  // "Chamar a atenção" treme a tela: espera parar antes de medir.
-  let at = null;
-  await until(async () => {
-    const before = at?.x;
-    await ana.waitForTimeout(150);
-    at = await boxOf(ana, "[data-icon=bin]");
-    return at.x === before;
-  });
-  await ana.locator("[data-program=messenger] .b-min").click();
-  await ana.mouse.move(at.x + 40, at.y + 30);
+await check("ícone jogado na lixeira some para todos, e volta", async () => {
+  const [icon, bin] = [await boxOf(ana, "[data-icon=paint]"), await boxOf(ana, "[data-icon=bin]")];
+  await ana.mouse.move(icon.x + 38, icon.y + 20);
   await ana.mouse.down();
-  await ana.mouse.move(at.x + 40 + 86 * 3, at.y + 30, { steps: 8 });
+  await ana.mouse.move(bin.x + 38, bin.y + 20, { steps: 12 });
   await ana.mouse.up();
-  let now;
-  await until(async () => Math.abs((now = await boxOf(bia, "[data-icon=bin]")).x - at.x - 86 * 3) < 3).catch(async (e) => {
-    throw new Error(`de ${at.x} para ${now.x}, e na tela de quem arrastou ${(await boxOf(ana, "[data-icon=bin]")).x}: ${e.message}`);
-  });
+  for (const p of everyone) await until(async () => (await p.locator("[data-icon=paint]").count()) === 0);
+  await open(bia, "bin", "computer");
+  await bia.locator("[data-program=computer] [data-entry=paint]").dblclick();
+  await until(async () => (await ana.locator("[data-icon=paint]").count()) === 1);
+  await close(bia, "computer");
 });
 await check("papel de parede vale para todos", async () => {
   await ana.locator(".icons").click({ button: "right", position: { x: 1000, y: 600 } });
   await ana.locator(".context button", { hasText: "Propriedades" }).click();
-  await ana.locator(".display li button", { hasText: "Fundo do mar" }).click();
+  await ana.locator(".display li button", { hasText: "Azul" }).click();
   await ana.locator(".display .btn.main").click();
-  await until(async () => (await admin("rooms/praca/desk/wall")) === "reef");
+  await bia.waitForSelector(".wall[src*=azul]", { state: "attached" });
 });
-await shot(ana, "praca-ana");
-await shot(bia, "praca-bia");
-await check("na praça, Bloco de Notas é só de quem abriu", async () => {
-  await open(ana, "notepad");
-  await ana.fill(".notepad textarea", "segredo");
-  await ana.waitForTimeout(900);
-  if (await bia.locator("[data-program=notepad]").count()) throw new Error("apareceu para a outra");
-  if (JSON.stringify(await admin("rooms/praca")).includes("segredo")) throw new Error("foi para o banco");
+await check("caos: janelas sem parar até encher, e ninguém trava", async () => {
+  const mess = async (p) => { for (let i = 0; i < 9; i++) { await p.locator(`[data-icon=${["calc", "mines", "notepad"][i % 3]}]`).dispatchEvent("dblclick"); await p.waitForTimeout(400); } };
+  await Promise.all([mess(ana), mess(bia)]);
+  await until(async () => (await ana.locator(".win").count()) === 16 && (await bia.locator(".win").count()) === 16, 20000);
+  await until(async () => (await caio.locator(".win").count()) === 16);
+  await ana.locator("[data-icon=calc]").dispatchEvent("dblclick");
+  await ana.waitForSelector(".balloon:has-text('Memória virtual')");
+  await ana.locator(".tray .net").click({ button: "right" });
+  await ana.locator(".context button", { hasText: "cascata" }).click();
+  await shot(bia, "todos-caos");
 });
 await check("conexão que cai: avisa, deixa mexer e sincroniza na volta", async () => {
+  await admin("rooms/praca/win", "PUT", null);
+  await admin("rooms/praca/app", "PUT", null);
+  await until(async () => (await ana.locator(".win").count()) === 0);
+  await open(ana, "calc");
   ana.cable.up = false;
   for (const ws of ana.cable.sockets) await ws.close();
   await ana.waitForSelector(".net.offline", { timeout: 40000 });
-  await until(async () => (await bia.locator(".net b").textContent()) === "1", 90000);
-  await front(ana, "calc", "Calculadora");
-  await ana.locator("[data-program=calc] .pad button", { hasText: /^C$/ }).click();
-  await ana.locator("[data-program=calc] .pad button", { hasText: /^9$/ }).click();
+  await until(async () => (await bia.locator(".net b").textContent()) === "2", 90000);
+  await key(ana, "9");
   ana.cable.up = true;
   await ana.waitForSelector(".net.online", { timeout: 90000 });
-  await until(async () => (await bia.locator("[data-program=calc] output").textContent()) === "9");
-  await until(async () => (await bia.locator(".net b").textContent()) === "2");
+  await until(async () => (await bia.locator("[data-program=calc] output").textContent()) === "9,");
+  await until(async () => (await bia.locator(".net b").textContent()) === "3");
+});
+await check("a hora chega: aviso, tela azul para todos e tudo limpo", async () => {
+  await admin("rooms/praca/world/at", "PUT", Date.now() - 20 * 60_000 + 6000);
+  for (const p of everyone) await p.waitForSelector(".countdown");
+  await shot(ana, "todos-aviso");
+  for (const p of everyone) await p.waitForSelector(".screen.blue", { timeout: 15000 });
+  await shot(caio, "todos-tela-azul-celular");
+  for (const p of everyone) await until(async () => (await p.locator(".screen").count()) === 0, 20000);
+  for (const p of everyone) await until(async () => (await p.locator(".win").count()) === 0 && (await p.locator(".wall[src*=bliss]").count()) === 1);
+});
+await check("desligar pergunta, e recusa se acabou de reiniciar", async () => {
+  const turnOff = async (what) => {
+    await bia.click(".start-button");
+    await bia.locator(".start footer button", { hasText: "Desligar" }).click();
+    await bia.locator(".turnoff button", { hasText: what }).click();
+    await bia.locator(".modal:has-text('Outras pessoas estão conectadas') button", { hasText: "Sim" }).click();
+  };
+  await turnOff("Reiniciar");
+  await bia.waitForSelector(".balloon:has-text('recusou')");
+  await admin("rooms/praca/world/at", "PUT", Date.now() - 6 * 60_000);
+  await turnOff("Reiniciar");
+  await ana.waitForSelector(".farewell:has-text('sendo desligado')");
+  for (const p of everyone) await until(async () => (await p.locator(".screen").count()) === 0, 20000);
 });
 await check("dado estragado no banco não derruba a tela", async () => {
   await admin("rooms/praca/win/w9", "PUT", { p: "virus", x: "a" });
@@ -211,125 +311,86 @@ await check("dado estragado no banco não derruba a tela", async () => {
   await admin("rooms/praca/chat/7", "PUT", "oi");
   await admin("rooms/praca/icons/paint", "PUT", "x");
   await admin("rooms/praca/app/w0/calc", "PUT", { a: 1 });
+  await admin("rooms/praca/ink/estranho", "PUT", "x,y");
   await bia.waitForTimeout(500);
   if (!(await bia.locator(".taskbar").isVisible())) throw new Error("a área de trabalho sumiu");
   await admin("rooms/praca", "PUT", null);
 });
-await check("fechar a aba tira a pessoa da sala", async () => {
+await check("fechar a aba tira a pessoa do computador", async () => {
   await ana.close();
+  await caio.close();
   await until(async () => (await bia.locator(".net b").textContent()) === "1");
 });
-await bia.close();
 
 console.log("Sala de amigos");
-const caio = await person("caio");
-await caio.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-await caio.goto(SITE);
-await caio.click("[data-enter=mine]");
-await caio.fill(".place input", "Caio");
-await caio.click(".place form button");
+await bia.context().grantPermissions(["clipboard-read", "clipboard-write"]);
 let link = "";
-await check("criar a sala copia o convite", async () => {
-  await caio.waitForSelector(".balloon:has-text('Link copiado')");
-  link = await caio.evaluate(() => navigator.clipboard.readText());
+await check("Minha sala fica atrás do logoff, e o menu Iniciar copia o convite", async () => {
+  await bia.click(".start-button");
+  await bia.locator(".start footer button", { hasText: "logoff" }).click();
+  await bia.locator(".turnoff button", { hasText: "Fazer logoff" }).click();
+  await bia.click("[data-enter=mine]");
+  await bia.fill(".user input", "Bia");
+  await bia.keyboard.press("Enter");
+  await ready(bia);
+  await bia.click(".start-button");
+  await bia.locator(".start .right button", { hasText: "Chamar amigos" }).click();
+  // Sem https o navegador não deixa copiar, e o balão mostra o link.
+  await bia.locator(".balloon").filter({ hasText: /Link copiado|O link deste/ }).waitFor();
+  link = await bia.evaluate(() => navigator.clipboard?.readText() ?? document.querySelector(".balloon").textContent.match(/http\S+/)[0]);
   if (!/\?sala=[a-z0-9]{12}$/.test(link)) throw new Error(link);
 });
 const duda = await person("duda", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 duda.phone = true;
-await check("o convidado entra pelo celular", async () => {
+await check("o convidado abre o link no celular e já está lá dentro", async () => {
   await duda.goto(link);
-  await duda.fill(".place input", "Duda");
-  await shot(duda, "celular-convite");
-  await duda.tap(".place form button");
-  await until(async () => (await caio.locator(".net b").textContent()) === "2");
+  await ready(duda);
+  await until(async () => (await bia.locator(".net b").textContent()) === "2");
 });
-await check("escrever junto no Bloco de Notas", async () => {
-  await open(caio, "notepad");
-  await caio.locator(".notepad textarea").pressSequentially("Lista da festa: ", { delay: 25 });
+await check("escrever junto no Bloco de notas, os dois ao mesmo tempo", async () => {
+  await open(bia, "notepad");
+  await bia.locator(".notepad textarea").pressSequentially("Lista da festa: bolo", { delay: 25 });
   await duda.waitForSelector(".notepad textarea");
-  await until(async () => (await duda.locator(".notepad textarea").inputValue()) === "Lista da festa: ");
-  await duda.locator(".notepad textarea").pressSequentially("bolo", { delay: 25 });
-  await until(async () => (await caio.locator(".notepad textarea").inputValue()) === "Lista da festa: bolo");
-  await shot(duda, "celular-notas");
-});
-await check("os dois digitando ao mesmo tempo, ninguém perde nada", async () => {
-  const pc = caio.locator(".notepad textarea"), cel = duda.locator(".notepad textarea");
+  const pc = bia.locator(".notepad textarea"), cel = duda.locator(".notepad textarea");
+  await until(async () => (await cel.inputValue()) === "Lista da festa: bolo");
   await pc.evaluate((el) => { el.focus(); el.setSelectionRange(0, 0); });
   await cel.evaluate((el) => { el.focus(); el.setSelectionRange(el.value.length, el.value.length); });
   await Promise.all([pc.pressSequentially("ABCDEFGHIJ ", { delay: 60 }), cel.pressSequentially(" 1234567890", { delay: 70 })]);
   await until(async () => (await pc.inputValue()) === "ABCDEFGHIJ Lista da festa: bolo 1234567890" && (await cel.inputValue()) === (await pc.inputValue())).catch(async () => {
     throw new Error(`ficou "${await pc.inputValue()}" e "${await cel.inputValue()}"`);
   });
+  await shot(duda, "amigos-celular");
 });
-const ink = (page) => page.evaluate(() => {
-  const c = document.querySelector(".paint canvas");
-  const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-  let n = 0;
-  for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 700) n++;
-  return n;
-});
-await check("desenhar junto no Paint, e desfazer", async () => {
-  await open(caio, "paint");
-  await duda.waitForSelector(".paint canvas");
-  await caio.locator(".palette [aria-label='Cor #ed1c24']").click();
-  await caio.locator("[aria-label=Pincel]").click();
-  const at = await boxOf(caio, ".paint canvas");
-  await caio.mouse.move(at.x + 60, at.y + 60);
-  await caio.mouse.down();
-  for (let i = 0; i <= 60; i++) await caio.mouse.move(at.x + 60 + i * 6, at.y + 120 + Math.sin(i / 5) * 60);
-  await caio.mouse.up();
-  await until(async () => (await ink(duda)) > 3000);
-  const before = await ink(caio);
-  if (Math.abs(before - (await ink(duda))) > before * 0.02) throw new Error("os desenhos ficaram diferentes");
-  await shot(caio, "amigos-caio");
-  await shot(duda, "celular-paint");
-  await caio.locator(".paint").press("Control+z");
-  await until(async () => (await ink(duda)) < before);
-});
-await check("lixeira devolve a janela com o que tinha dentro", async () => {
-  await front(caio, "notepad", "Bloco de Notas");
-  await caio.locator("[data-program=notepad] .b-close").click();
-  await until(async () => (await caio.locator("[data-program=notepad]").count()) === 0);
-  await caio.locator("[data-program=paint] .b-min").click();
-  await open(caio, "bin");
-  await caio.locator(".bin .rows button").first().dblclick();
-  await until(async () => (await caio.locator(".notepad textarea").inputValue().catch(() => "")) === "ABCDEFGHIJ Lista da festa: bolo 1234567890");
-});
-await caio.close();
+await bia.close();
 await check("convite de sala que não existe explica o que houve", async () => {
   await duda.goto(`${SITE}?sala=aaaaaaaaaaaa`);
-  await duda.tap(".place form button");
-  await duda.waitForSelector(".oops:has-text('não existe mais')");
+  await duda.waitForSelector(".logon:has-text('não existe mais')");
 });
-await duda.close();
 
 console.log("Só eu");
 const eva = await person("eva");
-await eva.goto(SITE);
-await eva.click("[data-enter=solo]");
-await check("recarregar a página mantém janelas e texto", async () => {
-  await open(eva, "notepad");
-  await eva.fill(".notepad textarea", "guardado aqui");
-  await eva.waitForTimeout(800);
-  await eva.reload();
-  await eva.click("[data-enter=solo]");
-  await until(async () => (await eva.locator(".notepad textarea").inputValue().catch(() => "")) === "guardado aqui");
+eva.cable.up = false;
+await check("sem internet, entra sozinha e avisa", async () => {
+  await eva.context().route(/:9099\//, (r) => r.abort());
+  await eva.goto(SITE);
+  await eva.waitForSelector(".taskbar", { timeout: 20000 });
+  await eva.waitForSelector(".balloon:has-text('cabo de rede')");
 });
 await check("todo programa abre", async () => {
-  await eva.locator("[data-program=notepad] .b-close").click();
-  for (const id of ["computer", "messenger", "browser", "paint", "mines", "calc", "player", "bin"]) {
-    await open(eva, id);
-    await eva.locator(`[data-program=${id}] .b-close`).click();
+  for (const [icon, id] of [["docs", "computer"], ["computer"], ["network", "computer"], ["bin", "computer"], ["messenger"], ["browser"], ["paint"], ["mines"], ["calc"], ["player"], ["notepad"]]) {
+    await open(eva, icon, id);
+    await close(eva, id ?? icon);
   }
-  for (const name of ["Propriedades de Vídeo", "Gerenciador de Tarefas", "Restaurar o Sistema", "Sobre o XP Online", "Prompt de Comando", "Executar"]) {
+  for (const name of ["desk.cpl", "taskmgr", "winver", "rstrui", "cmd", "control", "naoexiste"]) {
     await eva.click(".start-button");
-    await eva.locator(".start .right button", { hasText: name }).click();
-    await eva.waitForSelector(".win.active .body > :not(.loading)");
-    await eva.locator(".win.active .b-close").click();
-    await until(async () => (await eva.locator(".win").count()) === 0);
+    await eva.locator(".start .right button", { hasText: "Executar" }).click();
+    await eva.fill(".run input", name);
+    await eva.keyboard.press("Enter");
+    await eva.waitForSelector(".win:not([data-program=run]) .body > :not(.loading)");
+    while (await eva.locator(".win").count()) { await eva.locator(".win.active .b-close, .win .b-close").last().click(); await eva.waitForTimeout(60); }
   }
 });
-await check("Executar abre programa e a tela azul volta", async () => {
+await check("Executar con/con dá a tela azul, e ela passa", async () => {
   await eva.click(".start-button");
   await eva.locator(".start .right button", { hasText: "Executar" }).click();
   await eva.fill(".run input", "con/con");
@@ -341,13 +402,14 @@ await check("Executar abre programa e a tela azul volta", async () => {
 await check("desligar e ligar de novo", async () => {
   await eva.click(".start-button");
   await eva.locator(".start footer button", { hasText: "Desligar" }).click();
-  await eva.locator(".turnoff button", { hasText: "Desligar" }).click();
+  await eva.locator(".turnoff button", { hasText: "Desativar" }).click();
   await eva.locator(".safe button").click({ timeout: 9000 });
-  await eva.waitForSelector("[data-enter=solo]", { timeout: 9000 });
+  await eva.waitForSelector(".screen.boot");
+  await eva.waitForSelector(".taskbar", { timeout: 25000 });
 });
 
 await browser.close();
-server.close();
+server?.close();
 console.log(`\n${passed.length} passaram, ${problems.length} problema(s)`);
 for (const p of [...new Set(problems)]) console.log(`- ${p}`);
 process.exit(problems.length ? 1 : 0);

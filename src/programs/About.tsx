@@ -1,21 +1,26 @@
 "use client";
+import { Pic } from "@/art/Icon";
 import type { Win } from "@/desktop/windows";
 import { tr } from "@/lib/i18n";
 import { useShell } from "@/shell/context";
 import { Brand } from "@/shell/Screens";
+import { displayName } from "@/sync/people";
 
 export default function About({ win }: { win: Win }) {
   const { session } = useShell();
   return (
     <div className="about">
-      <div className="banner"><Brand /></div>
-      <p>{tr("Uma recriação, feita de saudade, da área de trabalho de 2001. Aqui ela é dividida: o que um mexe, os outros veem.", "A recreation, made out of nostalgia, of the 2001 desktop. Here it is shared: what one person moves, the others see.")}</p>
-      <ul>
-        <li>{tr("Janelas e ícones com o sinal de duas pessoas são de todos.", "Windows and icons with the two-people mark belong to everyone.")}</li>
-        <li>{tr("Na praça ninguém escreve texto livre. Para isso, crie a sua sala.", "Nobody writes free text in the public square. For that, create your own room.")}</li>
-        <li>{tr("Desenhos, sons e músicas são próprios.", "Artwork, sounds and music are original.")}</li>
-      </ul>
-      <p className="fine">{tr("Projeto de fã, sem ligação com a Microsoft. Windows é marca da Microsoft.", "Fan project, not affiliated with Microsoft. Windows is a trademark of Microsoft.")} <a href="https://github.com/LucasHenriqueDiniz/windowx-xp-online" target="_blank" rel="noreferrer">{tr("Código no GitHub", "Code on GitHub")}</a></p>
+      <div className="banner"><Brand small /></div>
+      <div className="facts">
+        <Pic name="logo" w={36} h={32} />
+        <div>
+          <p>Windows XP Online<br />{tr("Versão 5.1 (feita por fãs, 2026)", "Version 5.1 (fan made, 2026)")}</p>
+          <p>{tr("Um Windows só, para todo mundo ao mesmo tempo. O que alguém abre, arrasta ou estraga, estraga para todos. A cada 20 minutos ele reinicia e volta arrumado.", "One Windows for everyone at the same time. Whatever someone opens, drags or breaks is broken for all. Every 20 minutes it restarts, nice and tidy.")}</p>
+          <p>{tr("Projeto de fã, sem ligação com a Microsoft. Windows, os ícones, sons e papéis de parede do Windows XP são da Microsoft.", "Fan project, not affiliated with Microsoft. Windows and the Windows XP icons, sounds and wallpapers belong to Microsoft.")} <a href="https://github.com/LucasHenriqueDiniz/windowx-xp-online" target="_blank" rel="noreferrer">{tr("Código no GitHub", "Code on GitHub")}</a></p>
+          <hr />
+          <p>{tr("Este produto está sendo usado por:", "This product is being used by:")}<br /><span>{displayName(session.name, session.profile.avatar)}{session.kind !== "solo" && tr(" e quem mais estiver aqui", " and whoever else is here")}</span></p>
+        </div>
+      </div>
       <div className="actions"><button type="button" className="btn main" onClick={() => session.close(win.id)}>OK</button></div>
     </div>
   );

@@ -31,8 +31,9 @@ jobs:
       - run: npm test
       - name: Database rules
         run: npm run test:rules
-      - run: npm run build
-      - name: Browser test (two people, desktop and phone)
+      - run: npm run build:propria
+      - run: test ! -e out/xp && npm run build
+      - name: Browser test (three people, desktop and phone)
         run: |
           npx playwright install --with-deps chromium-headless-shell
           npm run test:e2e
