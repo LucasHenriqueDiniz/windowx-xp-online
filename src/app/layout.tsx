@@ -1,44 +1,22 @@
-import { CursorProvider } from "@/context/CursorContext";
-import { StartMenuProvider } from "@/context/StartMenuContext";
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 import "./globals.css";
-import Script from "next/script";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import "./programs.css";
 
 export const metadata: Metadata = {
-  title: "Windows XP Multiplayer",
-  description: "A multiplayer Windows XP simulation",
+  metadataBase: new URL("https://w-xp-online.web.app"),
+  title: "Windows XP Online: a área de trabalho dividida com os amigos",
+  description: "Uma recriação do Windows XP no navegador em que todo mundo mexe na mesma área de trabalho: janelas, Paint, Campo Minado e mensageiro, ao vivo.",
+  alternates: { canonical: "/" },
+  openGraph: { title: "Windows XP Online", description: "Todo mundo na mesma área de trabalho, ao vivo.", type: "website", locale: "pt_BR", url: "/" },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#245edb", viewportFit: "cover" };
+
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        {/* Carrega o arquivo de configuração do Firebase */}
-        <Script
-          src="/config.js"
-          strategy="beforeInteractive"
-        />
-      </head>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <CursorProvider>
-          <StartMenuProvider>{children}</StartMenuProvider>
-        </CursorProvider>
-      </body>
+    <html lang="pt-BR">
+      <body>{children}</body>
     </html>
   );
 }

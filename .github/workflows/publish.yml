@@ -1,0 +1,34 @@
+# Publica no Firebase Hosting (https://w-xp-online.web.app/).
+# Só roda quando alguém manda: aba Actions > Publish > Run workflow.
+# As regras do banco NÃO saem daqui: veja docs/publicar.md.
+name: Publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency: publish
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_W_XP_ONLINE }}
+          channelId: live
+          projectId: w-xp-online

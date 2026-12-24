@@ -1,37 +1,152 @@
 {
+  // Quem entra tem login anônimo. Tudo que não está liberado aqui embaixo é proibido.
+  //
+  // rooms/praca            sala pública: nenhum texto livre, só números e opções de lista.
+  // rooms/{12 letras}      sala de amigos: quem tem o link entra. Aqui pode escrever e desenhar.
+  // owners/{uid}           qual sala a pessoa criou. É uma por conta, para ninguém encher o banco.
   "rules": {
-    "desktop": {
-      ".read": true,
-      ".write": "auth != null" 
-    },
-    "desktop-events": {
-      ".read": "auth != null",
-      ".write": false, // Bloquear escrita direta no nó principal
-      "$eventId": {
-        // Permitir que usuários autenticados adicionem novos eventos
-        ".write": "!data.exists() && auth != null",
-        ".validate": "newData.hasChildren(['type', 'payload', 'timestamp'])",
-        "type": {
-          ".validate": "newData.isString()"
-        },
-        "payload": {
-          ".validate": "newData.isObject()"
-        },
-        "timestamp":{
-          ".validate": "newData.isNumber()"
-        }
+    ".read": false,
+    ".write": false,
+
+    "owners": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.exists() && (!data.exists() || !root.child('rooms').child(data.val()).child('meta').exists())",
+        ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{12}$/)"
       }
     },
-    "system": {
-      ".read": true,
-      ".write": false
-    },
-    "cursors": {
-      ".read": true,
-      "$uid": {
-        ".write": "auth != null && auth.uid === $uid"
-      },
-      ".indexOn": ["lastActive"]
+
+    "rooms": {
+      "$room": {
+        ".read": "auth != null && ($room === 'praca' || $room.matches(/^[a-z0-9]{12}$/))",
+        // Só o dono apaga a sala inteira.
+        ".write": "auth != null && !newData.exists() && $room !== 'praca' && data.child('meta/by').val() === auth.uid",
+
+        "meta": {
+          ".write": "auth != null && $room.matches(/^[a-z0-9]{12}$/) && !data.exists() && newData.exists() && root.child('owners').child(auth.uid).val() === $room",
+          ".validate": "newData.hasChildren(['by', 'at'])",
+          "by": { ".validate": "newData.val() === auth.uid" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        },
+
+        // 16 lugares fixos de janela: w0 a w15.
+        "win": {
+          "$slot": {
+            ".write": "auth != null && ($room === 'praca' || root.child('rooms').child($room).child('meta').exists()) && $slot.matches(/^w([0-9]|1[0-5])$/)",
+            ".validate": "newData.hasChildren(['p', 'x', 'y', 'w', 'h', 's', 'z', 't', 'by', 'at'])",
+            "p": { ".validate": "newData.isString() && newData.val().matches(/^(notepad|paint|calc|mines|browser)$/) && ($room !== 'praca' || newData.val().matches(/^(calc|mines)$/))" },
+            "x": { ".validate": "newData.isNumber() && newData.val() >= -4000 && newData.val() <= 8000" },
+            "y": { ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 8000" },
+            "w": { ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 4000" },
+            "h": { ".validate": "newData.isNumber() && newData.val() >= 80 && newData.val() <= 4000" },
+            "s": { ".validate": "newData.isString() && newData.val().matches(/^(n|x|m|mx)$/)" },
+            "z": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            // Muda só quando a janela é outra: quem chega atrasado não abre por cima da janela de alguém.
+            "t": { ".validate": "newData.isNumber() && newData.val() <= now + 60000 && (!data.exists() || data.val() === newData.val())" },
+            "by": { ".validate": "newData.val() === auth.uid" },
+            "at": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        // O que está dentro de cada janela.
+        "app": {
+          "$slot": {
+            ".write": "auth != null && ($room === 'praca' || root.child('rooms').child($room).child('meta').exists()) && !newData.exists()",
+            ".validate": "$slot.matches(/^w([0-9]|1[0-5])$/)",
+            "text": {
+              ".write": "auth != null && $room !== 'praca' && root.child('rooms').child($room).child('meta').exists()",
+              ".validate": "newData.isString() && newData.val().length <= 4000"
+            },
+            "url": {
+              ".write": "auth != null && $room !== 'praca' && root.child('rooms').child($room).child('meta').exists()",
+              ".validate": "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https?:\\/\\/[!-~]+$/)"
+            },
+            "calc": {
+              ".write": "auth != null && ($room === 'praca' || root.child('rooms').child($room).child('meta').exists())",
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9.e|+*\\/-]{1,60}$/)"
+            },
+            "strokes": {
+              ".write": "auth != null && $room !== 'praca' && root.child('rooms').child($room).child('meta').exists() && !newData.exists()",
+              "$n": {
+                ".write": "auth != null && $room !== 'praca' && root.child('rooms').child($room).child('meta').exists()",
+                ".validate": "$n.matches(/^[0-5][0-9][0-9]$/) && newData.isString() && newData.val().length <= 1000 && newData.val().matches(/^[a-z0-9,.-]+$/)"
+              }
+            },
+            "mines": {
+              ".write": "auth != null && ($room === 'praca' || root.child('rooms').child($room).child('meta').exists())",
+              ".validate": "newData.hasChildren(['seed', 'lvl'])",
+              "seed": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295" },
+              "lvl": { ".validate": "newData.val() === 0 || newData.val() === 1 || newData.val() === 2" },
+              // O primeiro clique decide onde não há bomba, então vale o de quem chegou antes.
+              "first": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 480 && (!data.exists() || data.val() === newData.val() || data.parent().child('seed').val() !== newData.parent().child('seed').val())" },
+              "t0": { ".validate": "newData.isNumber() && newData.val() <= now" },
+              "t1": { ".validate": "newData.isNumber() && newData.val() <= now" },
+              "o": { "$c": { ".validate": "$c.matches(/^[0-9]{1,3}$/) && newData.val() === 1" } },
+              "f": { "$c": { ".validate": "$c.matches(/^[0-9]{1,3}$/) && newData.val() === 1" } },
+              "$other": { ".validate": false }
+            },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "desk": {
+          ".write": "auth != null && ($room === 'praca' || root.child('rooms').child($room).child('meta').exists()) && newData.exists() && (!data.exists() || data.child('at').val() < now - 2000)",
+          ".validate": "newData.hasChildren(['wall', 'by', 'at'])",
+          "wall": { ".validate": "newData.isString() && newData.val().matches(/^(hill|autumn|dunes|reef|city|blue)$/)" },
+          "by": { ".validate": "newData.val() === auth.uid" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        },
+
+        "icons": {
+          ".write": "auth != null && ($room === 'praca' || root.child('rooms').child($room).child('meta').exists()) && !newData.exists()",
+          "$id": {
+            ".write": "auth != null && ($room === 'praca' || root.child('rooms').child($room).child('meta').exists())",
+            ".validate": "$id.matches(/^(computer|messenger|browser|paint|notepad|mines|calc|player|bin)$/) && newData.hasChildren(['c', 'r'])",
+            "c": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99" },
+            "r": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        // Quem está na sala. Cada um escreve só na própria linha; linha esquecida há mais de 1 minuto qualquer um limpa.
+        "people": {
+          "$uid": {
+            ".write": "auth != null && ($room === 'praca' || root.child('rooms').child($room).child('meta').exists()) && (auth.uid === $uid || (!newData.exists() && data.child('at').val() < now - 60000))",
+            ".validate": "newData.hasChildren(['n', 'a', 'c', 'x', 'y', 'o', 'at', 'm'])",
+            "n": { ".validate": "newData.isString() && ($room === 'praca' ? newData.val().matches(/^[0-9]{1,3}$/) : (newData.val().length >= 1 && newData.val().length <= 20))" },
+            "a": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 11 && newData.val() % 1 === 0" },
+            "c": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9 && newData.val() % 1 === 0" },
+            "x": { ".validate": "newData.isNumber() && newData.val() >= -4000 && newData.val() <= 8000" },
+            "y": { ".validate": "newData.isNumber() && newData.val() >= -4000 && newData.val() <= 8000" },
+            "o": { ".validate": "newData.isString() && newData.val().matches(/^(d|w([0-9]|1[0-5]))$/)" },
+            "d": { ".validate": "newData.isBoolean()" },
+            "at": { ".validate": "newData.val() === now" },
+            "m": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        // Conversa: 40 lugares que dão a volta. `people/{eu}/m` marca a última mensagem e segura quem dispara demais.
+        "chat": {
+          "$i": {
+            ".write": "auth != null && ($room === 'praca' || root.child('rooms').child($room).child('meta').exists()) && newData.exists() && (!data.exists() || data.child('at').val() < now - 3000) && root.child('rooms').child($room).child('people').child(auth.uid).child('m').val() < now - 700 && newData.parent().parent().child('people').child(auth.uid).child('m').val() === now",
+            ".validate": "$i.matches(/^([0-9]|[1-3][0-9])$/) && newData.hasChildren(['by', 'n', 'a', 'k', 'at'])",
+            "by": { ".validate": "newData.val() === auth.uid" },
+            "n": { ".validate": "newData.val() === newData.parent().parent().parent().child('people').child(auth.uid).child('n').val()" },
+            "a": { ".validate": "newData.val() === newData.parent().parent().parent().child('people').child(auth.uid).child('a').val()" },
+            // t = texto (só em sala de amigos), c = frase pronta, n = chamar atenção
+            "k": { ".validate": "newData.val() === 'c' || newData.val() === 'n' || (newData.val() === 't' && $room !== 'praca')" },
+            "v": { ".validate": "newData.isString() && (newData.parent().child('k').val() === 't' ? (newData.val().length >= 1 && newData.val().length <= 240) : newData.val().matches(/^(oi|tudobem|sim|nao|kkk|jogar|ajuda|boa|opa|janela|saudade|tchau)$/))" },
+            "at": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "$other": { ".validate": false }
+      }
     }
   }
 }
