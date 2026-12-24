@@ -376,6 +376,21 @@ await check("sem internet, entra sozinha e avisa", async () => {
   await eva.waitForSelector(".taskbar", { timeout: 20000 });
   await eva.waitForSelector(".balloon:has-text('cabo de rede')");
 });
+await check("computador cheio: o login funciona, o banco não atende, e o aviso explica", async () => {
+  const extra = await person("extra");
+  extra.cable.up = false;
+  await extra.context().route(/\/\.lp\?/, (r) => r.abort());
+  await extra.goto(SITE);
+  await extra.waitForSelector(".taskbar", { timeout: 25000 });
+  await extra.waitForSelector(".balloon:has-text('pode estar cheio')");
+  await shot(extra, "cheio");
+  // Abriu uma vaga: o clique no ícone da rede leva para junto dos outros.
+  await extra.context().unroute(/\/\.lp\?/);
+  extra.cable.up = true;
+  await extra.click(".net");
+  await extra.waitForSelector(".net.online", { timeout: 40000 });
+  await extra.close();
+});
 await check("todo programa abre", async () => {
   for (const [icon, id] of [["docs", "computer"], ["computer"], ["network", "computer"], ["bin", "computer"], ["messenger"], ["browser"], ["paint"], ["mines"], ["calc"], ["player"], ["notepad"]]) {
     await open(eva, icon, id);

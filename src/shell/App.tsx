@@ -31,10 +31,10 @@ function keepAddress(session: Session) {
   if (url.href !== location.href) history.replaceState(null, "", url);
 }
 
-const enter = (where: Where) => {
+const enter = (where: Where, onLogin: () => void) => {
   const me = loadProfile();
   saveProfile(me);
-  return where === "solo" ? Promise.resolve(enterSolo(me)) : enterOnline(me, where);
+  return where === "solo" ? Promise.resolve(enterSolo(me)) : enterOnline(me, where, onLogin);
 };
 
 export function App() {
@@ -50,15 +50,20 @@ export function App() {
     const current = () => attempt.current === mine;
     setReady(null);
     setLost(false);
+    let signedIn = false;
     const alone = () => {
       if (!current()) return;
       attempt.current++;
       const solo = enterSolo(loadProfile());
-      setTimeout(() => solo.tell(tr("Um cabo de rede não está conectado", "A network cable is unplugged"), tr("Este computador está sem conexão, então só você está aqui. Clique neste ícone para tentar de novo.", "This computer is offline, so you are alone here. Click this icon to try again."), "connection"), 2500);
+      // O plano grátis do Firebase aceita 100 pessoas ao mesmo tempo. A seguinte entra na internet, mas o banco não responde.
+      const [title, body] = signedIn
+        ? [tr("O Windows de todo mundo não respondeu", "Everyone's Windows did not answer"), tr("Ele aceita umas 100 pessoas e pode estar cheio. Por enquanto só você está aqui. Clique neste ícone para tentar de novo.", "It takes about 100 people and may be full. For now you are alone here. Click this icon to try again.")]
+        : [tr("Um cabo de rede não está conectado", "A network cable is unplugged"), tr("Este computador está sem conexão, então só você está aqui. Clique neste ícone para tentar de novo.", "This computer is offline, so you are alone here. Click this icon to try again.")];
+      setTimeout(() => solo.tell(title, body, "connection"), 2500);
       setReady(solo);
     };
     const giveUp = setTimeout(alone, PATIENCE);
-    enter(where).then(
+    enter(where, () => { signedIn = true; }).then(
       (s) => { clearTimeout(giveUp); if (current()) setReady(s); else s.leave(); },
       (e: Error) => {
         clearTimeout(giveUp);

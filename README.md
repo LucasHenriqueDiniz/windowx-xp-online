@@ -53,4 +53,4 @@ npm run test:e2e       # três pessoas de mentira, num navegador de verdade
 - [Plano](docs/plano.md)
 - [Créditos](CREDITS.md)
 
-Projeto de fã, sem ligação com a Microsoft, sem anúncio e sem doação. A licença deste repositório não vale para os arquivos de `public/xp`.
+Homenagem de fã, sem ligação com a Microsoft, sem anúncio e sem doação. A licença deste repositório não vale para os arquivos de `public/xp`.

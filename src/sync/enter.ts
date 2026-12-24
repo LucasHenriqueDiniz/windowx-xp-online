@@ -20,14 +20,16 @@ export function enterSolo(profile: Profile): Session {
 
 /**
  * Entra na praça, na sala de um amigo (`roomId`) ou na sua própria sala, que é
- * criada na primeira vez. O Firebase só é baixado aqui.
+ * criada na primeira vez. O Firebase só é baixado aqui. `onLogin` avisa que a internet
+ * funciona: se daí em diante nada responder, o problema é o banco, cheio ou fora do ar.
  */
-export async function enterOnline(profile: Profile, where: "plaza" | "mine" | { roomId: string }): Promise<Session> {
+export async function enterOnline(profile: Profile, where: "plaza" | "mine" | { roomId: string }, onLogin?: () => void): Promise<Session> {
   const [{ signIn, drop, FirebaseBackend }, { get, ref, set, update }] = await Promise.all([import("./firebase"), import("firebase/database")]);
   const account = await signIn(where === "mine").catch(() => {
     throw new Error("network" satisfies EnterError);
   });
   const { db, uid } = account;
+  onLogin?.();
   const exists = async (id: string) => (await get(ref(db, `rooms/${id}/meta/by`))).exists();
 
   let roomId = "praca";

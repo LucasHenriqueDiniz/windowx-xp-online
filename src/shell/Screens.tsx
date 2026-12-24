@@ -30,7 +30,7 @@ export function Boot({ onDone }: { onDone: () => void }) {
     <div className="screen boot" onPointerDown={onDone}>
       <Brand big />
       <div className="bar"><i /></div>
-      <small>{tr("Recriação de fã, sem ligação com a Microsoft", "Fan recreation, not affiliated with Microsoft")}</small>
+      <small>{tr("Homenagem de fã, sem ligação com a Microsoft", "A fan tribute, not affiliated with Microsoft")}</small>
     </div>
   );
 }

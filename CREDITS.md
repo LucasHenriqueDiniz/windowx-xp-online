@@ -6,7 +6,7 @@
 - **Cores e medidas da interface:** conferidas com as fotos do Windows XP da [GUIdebook](https://guidebookgallery.org).
 - **Internet Explorer:** as páginas antigas vêm do [Internet Archive](https://web.archive.org).
 
-Projeto de fã, sem ligação com a Microsoft. Windows é marca da Microsoft Corporation.
+Homenagem de fã, sem ligação com a Microsoft. Windows é marca da Microsoft Corporation.
 
 ## Licença do winXP
 

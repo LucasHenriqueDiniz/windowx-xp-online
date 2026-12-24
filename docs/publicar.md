@@ -19,6 +19,8 @@ Uma vez agora, e sempre que `database.rules.json` mudar. No [console do Firebase
 1. **Authentication, Método de login:** ligue **Anônimo**.
 2. **Realtime Database, Regras:** cole o conteúdo de `database.rules.json` e publique.
 
+**Na primeira vez, com a versão de 2025 ainda no ar:** acrescente só os blocos `owners` e `rooms` às regras que já estão lá. Troque pelo arquivo inteiro uma hora depois de publicar o site: até lá, o navegador de quem visitou há pouco ainda abre a versão antiga.
+
 Pelo terminal, com a sua conta: `npx firebase-tools@14 deploy --only database --project w-xp-online`.
 
 Sem isso o site abre, mas cada pessoa fica sozinha no seu computador.
@@ -40,8 +42,12 @@ O reinício limpa a bagunça, e as regras limitam o que cabe. Contra um robô fe
 
 ## Dados antigos
 
-Os ramos `desktop`, `system` e `cursors` do banco são da versão de 2025, e o site novo não usa nenhum. Podem ser apagados no console quando ela sair do ar.
+Os ramos `desktop`, `system` e `cursors` do banco são da versão de 2025. O site novo não lê, não grava e não apaga nada neles: só usa `rooms` e `owners`.
 
 ## Limites do plano grátis
 
-100 pessoas conectadas ao mesmo tempo, 1 GB guardado e 10 GB baixados por mês. Passou disso, o Firebase para de responder até o mês virar; não cobra. Quem não consegue conectar entra sozinho, com o aviso do cabo de rede.
+Ele não cobra: para de atender.
+
+- **100 abas abertas ao mesmo tempo.** Quem já está continua, e a seguinte é [recusada](https://firebase.google.com/docs/database/faq-and-troubleshooting) até alguém sair: ela espera até 12 segundos, entra num Windows só dela e vê o aviso de que o de todos pode estar cheio, com um clique para tentar de novo.
+- **1 GB guardado e 10 GB baixados por mês.** Passou disso, o banco para até o mês virar, e cada pessoa fica no seu Windows.
+- **100 pessoas novas por hora no mesmo endereço de internet.** Conta quando muita gente entra pela mesma rede, como a de uma escola.
