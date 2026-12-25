@@ -10,20 +10,19 @@ O site é estático (pasta `out`) e fica no Firebase Hosting do projeto `w-xp-on
 npm run testar
 ```
 
-**Com alguém de longe:** ponha a etiqueta `previa` no pull request. O GitHub publica uma cópia num endereço temporário do Firebase, escreve o link no pull request, e o site do ar não muda. Precisa do login anônimo e das regras do banco (abaixo).
+**Com alguém de longe:** ponha a etiqueta `previa` no pull request. O GitHub publica uma cópia num endereço temporário do Firebase, escreve o link no pull request, e o site do ar não muda. A cópia usa o mesmo banco do site do ar: quem está nela divide o Windows com quem está no site.
 
 ## 1. Banco
 
-Uma vez agora, e sempre que `database.rules.json` mudar. No [console do Firebase](https://console.firebase.google.com/project/w-xp-online):
+O login anônimo (Authentication, Método de login) já está ligado e precisa continuar assim.
 
-1. **Authentication, Método de login:** ligue **Anônimo**.
-2. **Realtime Database, Regras:** cole o conteúdo de `database.rules.json` e publique.
+Sempre que `database.rules.json` mudar: no [console do Firebase](https://console.firebase.google.com/project/w-xp-online), **Realtime Database, Regras**, guarde o texto que está lá, cole o arquivo e publique.
 
-**Na primeira vez, com a versão de 2025 ainda no ar:** acrescente só os blocos `owners` e `rooms` às regras que já estão lá. Troque pelo arquivo inteiro uma hora depois de publicar o site: até lá, o navegador de quem visitou há pouco ainda abre a versão antiga.
+**A ordem importa:** as regras vão antes do site e precisam aceitar também a versão que já está no ar. O navegador guarda a página por até 1 hora, então só feche o que a versão antiga usava depois desse tempo.
 
 Pelo terminal, com a sua conta: `npx firebase-tools@14 deploy --only database --project w-xp-online`.
 
-Sem isso o site abre, mas cada pessoa fica sozinha no seu computador.
+Sem o login ou sem as regras o site abre, mas cada pessoa fica sozinha no seu computador.
 
 ## 2. Site
 
@@ -34,7 +33,9 @@ Mesclar na `main` não publica sozinho.
 ## Voltar atrás
 
 - **Site:** console do Firebase, Hosting, histórico de versões, **Reverter**. É na hora.
-- **Regras:** corrija e publique de novo.
+- **Regras:** cole o texto que você guardou e publique.
+- **As duas coisas:** primeiro as regras, depois o site.
+- **A versão de 2025** não funciona com as regras de hoje.
 
 ## Se alguém abusar
 
@@ -42,7 +43,7 @@ O reinício limpa a bagunça, e as regras limitam o que cabe. Contra um robô fe
 
 ## Dados antigos
 
-Os ramos `desktop`, `system` e `cursors` do banco são da versão de 2025. O site novo não lê, não grava e não apaga nada neles: só usa `rooms` e `owners`.
+Os ramos `desktop`, `system` e `cursors` do banco são da versão de 2025. Continuam guardados, fechados para quem visita, e só aparecem no console. O site de hoje usa apenas `rooms` e `owners`.
 
 ## Limites do plano grátis
 
