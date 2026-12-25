@@ -22,14 +22,15 @@ Três regras saem disso:
 
 ## Próximos passos
 
+No ar desde 24 de dezembro de 2026.
+
 | # | Passo | Por que | Esforço |
 | --- | --- | --- | --- |
-| 1 | Publicar | Hoje ele só existe em prévia | Pequeno, precisa da conta do Firebase |
-| 2 | Paciência, com as cartas pulando no fim | O programa mais lembrado do XP. As cartas já estão no repositório | Médio |
-| 3 | Ferramentas que faltam no Paint: selecionar, curva, polígono | Aparecem apagadas | Médio |
-| 4 | Vídeo curto no README | É o que faz alguém entender e clicar | Pequeno |
-| 5 | Mais de um Windows quando encher | O plano grátis aceita 100 conexões | Médio |
-| 6 | Apagar salas de amigos sem uso há meses | O plano grátis guarda 1 GB | Pequeno |
+| 1 | Paciência, com as cartas pulando no fim | O programa mais lembrado do XP. As cartas já estão no repositório | Médio |
+| 2 | Ferramentas que faltam no Paint: selecionar, texto, curva, polígono | Aparecem apagadas | Médio |
+| 3 | Vídeo curto no README | É o que faz alguém entender e clicar | Pequeno |
+| 4 | Mais de um Windows quando encher | O plano grátis aceita 100 conexões | Médio |
+| 5 | Apagar salas de amigos sem uso há meses | O plano grátis guarda 1 GB | Pequeno |
 
 ## O que não entra
 
