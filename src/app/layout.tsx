@@ -1,44 +1,28 @@
-import { CursorProvider } from "@/context/CursorContext";
-import { StartMenuProvider } from "@/context/StartMenuContext";
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import { ORIGINAL, xp } from "@/art/mode";
 import "./globals.css";
-import Script from "next/script";
+import "./programs.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const title = "Windows XP Online: um Windows só, para todo mundo ao mesmo tempo";
+const description = "Todo mundo mexe no mesmo Windows XP: um Paint, um Campo minado e uma área de trabalho só, ao vivo no navegador.";
+const image = { url: ORIGINAL ? xp("og.png") : "/og-propria.png", width: 1200, height: 630, alt: "Área de trabalho do Windows XP com várias pessoas mexendo ao mesmo tempo" };
 
 export const metadata: Metadata = {
-  title: "Windows XP Multiplayer",
-  description: "A multiplayer Windows XP simulation",
+  metadataBase: new URL("https://w-xp-online.web.app"),
+  title,
+  description,
+  alternates: { canonical: "/" },
+  openGraph: { title, description, type: "website", locale: "pt_BR", url: "/", images: [image] },
+  twitter: { card: "summary_large_image", images: [image] },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#245edb", viewportFit: "cover" };
+
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        {/* Carrega o arquivo de configuração do Firebase */}
-        <Script
-          src="/config.js"
-          strategy="beforeInteractive"
-        />
-      </head>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <CursorProvider>
-          <StartMenuProvider>{children}</StartMenuProvider>
-        </CursorProvider>
-      </body>
+    <html lang="pt-BR">
+      <body>{children}</body>
     </html>
   );
 }

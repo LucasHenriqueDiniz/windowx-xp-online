@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Windows XP Online
 
-## Getting Started
+Um Windows XP só, no navegador, com todo mundo mexendo nele ao mesmo tempo. O que uma pessoa abre, arrasta, desenha ou estraga, estraga para todas.
 
-First, run the development server:
+No ar em <https://w-xp-online.web.app/>.
+
+## O que dá para fazer
+
+- Abrir o site é cair direto na mesma área de trabalho que os outros: um Paint, um Campo minado, uma Calculadora, e a seta de cada um.
+- Jogar ícones na lixeira, apagar o system32, desligar o computador de todo mundo.
+- A cada 20 minutos, tela azul para todos, e ele volta arrumado.
+- Ninguém escreve texto livre no Windows de todos. Para isso há **Minha sala**, um computador só de quem tem o link, em Iniciar, Todos os programas, Outros computadores. **Só eu** funciona sem internet.
+
+## Rodar no computador
+
+Precisa de Node 20.9 ou mais novo. Para mexer com mais gente, também de Java 17 ou mais novo.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev            # http://localhost:4620, você sozinho
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Para testar as salas sem encostar no banco de verdade, em dois terminais:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run emulators      # banco e login falsos, nesta máquina
+npm run dev:online     # abra duas janelas do navegador
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Ou `npm run testar`, que sobe tudo de uma vez e mostra o endereço para abrir em outro aparelho da mesma rede.
 
-## Learn More
+## Conferir
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run lint && npm run typecheck && npm test && npm run test:rules && npm run build
+npm run test:e2e       # três pessoas de mentira, num navegador de verdade
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Como é por dentro
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Pasta | O que tem |
+| --- | --- |
+| `src/sync` | O computador dividido: janelas, pessoas, conversa, conexão. `Backend` tem duas versões, a memória deste navegador e o Firebase. |
+| `src/desktop` | Regras puras das janelas e dos ícones, com testes. |
+| `src/shell` | Tela: ligar, entrar, área de trabalho, barra, menu iniciar. |
+| `src/programs` | Um arquivo por programa. |
+| `src/art` | Escolhe entre a arte original (`public/xp`) e a própria (`src/art/own`). |
+| `database.rules.json` | O que cada pessoa pode ler e gravar no banco. |
 
-## Deploy on Vercel
+- [Criar um programa novo](docs/criar-programa.md)
+- [Publicar](docs/publicar.md)
+- [Arte original e própria](docs/arte.md)
+- [Plano](docs/plano.md)
+- [Créditos](CREDITS.md)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Homenagem de fã, sem ligação com a Microsoft, sem anúncio e sem doação. A licença deste repositório não vale para os arquivos de `public/xp`.

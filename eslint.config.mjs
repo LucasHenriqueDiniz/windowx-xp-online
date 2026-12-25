@@ -1,14 +1,8 @@
-import { dirname } from "path";
-import { fileURLToPath } from "url";
-import { FlatCompat } from "@eslint/eslintrc";
+import next from "eslint-config-next/core-web-vitals";
+import ts from "eslint-config-next/typescript";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+// A arte é de pontos contados: o componente de imagem do Next a borraria.
+const art = { rules: { "@next/next/no-img-element": "off" } };
 
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-});
-
-const eslintConfig = [...compat.extends("next/core-web-vitals", "next/typescript")];
-
-export default eslintConfig;
+const config = [...next, ...ts, art, { ignores: ["out/**", ".next/**", "next-env.d.ts", "test-results/**"] }];
+export default config;
