@@ -16,7 +16,7 @@ export default function About({ win }: { win: Win }) {
         <div>
           <p>Windows XP Online<br />{tr("Versão 5.1 (feita por fãs, 2026)", "Version 5.1 (fan made, 2026)")}</p>
           <p>{tr("Um Windows só, para todo mundo ao mesmo tempo. O que alguém abre, arrasta ou estraga, estraga para todos. A cada 20 minutos ele reinicia e volta arrumado.", "One Windows for everyone at the same time. Whatever someone opens, drags or breaks is broken for all. Every 20 minutes it restarts, nice and tidy.")}</p>
-          <p>{tr("Homenagem de fã, sem ligação com a Microsoft. Windows, os ícones, sons e papéis de parede do Windows XP são da Microsoft.", "A fan tribute, not affiliated with Microsoft. Windows and the Windows XP icons, sounds and wallpapers belong to Microsoft.")} <a href="https://github.com/LucasHenriqueDiniz/windowx-xp-online" target="_blank" rel="noreferrer">{tr("Código no GitHub", "Code on GitHub")}</a></p>
+          <p>{tr("Homenagem de fã, sem ligação com a Microsoft. Windows, os ícones, sons e papéis de parede do Windows XP são da Microsoft.", "A fan tribute, not affiliated with Microsoft. Windows and the Windows XP icons, sounds and wallpapers belong to Microsoft.")} <a href="https://github.com/LucasHenriqueDiniz/windows-xp-online" target="_blank" rel="noreferrer">{tr("Código no GitHub", "Code on GitHub")}</a></p>
           <hr />
           <p>{tr("Este produto está sendo usado por:", "This product is being used by:")}<br /><span>{displayName(session.name, session.profile.avatar)}{session.kind !== "solo" && tr(" e quem mais estiver aqui", " and whoever else is here")}</span></p>
         </div>

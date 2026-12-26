@@ -1,56 +1,52 @@
 # Windows XP Online
 
-Um Windows XP só, no navegador, com todo mundo mexendo nele ao mesmo tempo. O que uma pessoa abre, arrasta, desenha ou estraga, estraga para todas.
+<img src=".github/desktop.webp" alt="A Windows XP desktop in the browser with Paint, Minesweeper and Calculator open. One person drew a smiley, and the pointer of another, Frog 862, has just written Hi!" width="100%" />
 
-No ar em <https://w-xp-online.web.app/>.
+**[Open it](https://w-xp-online.web.app/)** · One Windows XP in the browser, with everyone using it at the same time. What one person opens, drags, draws or breaks, breaks for all of them.
 
-## O que dá para fazer
+- You land on the same desktop as everyone else: one Paint, one Minesweeper, one Calculator, and the pointer of each person.
+- You can throw icons in the Recycle Bin, delete system32 or shut the computer down for everybody.
+- Every 20 minutes it gets a blue screen and comes back tidy.
+- Nobody can write free text on the shared computer. For that there is **My room**, a computer only for who has the link, in Start, All Programs, Other computers. **Just me** works without internet.
 
-- Abrir o site é cair direto na mesma área de trabalho que os outros: um Paint, um Campo minado, uma Calculadora, e a seta de cada um.
-- Jogar ícones na lixeira, apagar o system32, desligar o computador de todo mundo.
-- A cada 20 minutos, tela azul para todos, e ele volta arrumado.
-- Ninguém escreve texto livre no Windows de todos. Para isso há **Minha sala**, um computador só de quem tem o link, em Iniciar, Todos os programas, Outros computadores. **Só eu** funciona sem internet.
+It speaks English and Portuguese.
 
-## Rodar no computador
+## Running it
 
-Precisa de Node 20.9 ou mais novo. Para mexer com mais gente, também de Java 17 ou mais novo.
+With Node 20.9 or newer, and Java 17 or newer for the local database:
 
 ```bash
 npm install
-npm run dev            # http://localhost:4620, você sozinho
+npm run emulators      # a pretend database and login, on this machine
+npm run dev:online     # in another terminal: http://localhost:4620
 ```
 
-Para testar as salas sem encostar no banco de verdade, em dois terminais:
+Open two browser windows and you are two people. `npm run testar` does it all in one command and shows an address for other devices on the same network.
 
-```bash
-npm run emulators      # banco e login falsos, nesta máquina
-npm run dev:online     # abra duas janelas do navegador
-```
+`npm run dev` also works, without Java, but it joins **the real shared computer**: what you do there shows up for whoever is online.
 
-Ou `npm run testar`, que sobe tudo de uma vez e mostra o endereço para abrir em outro aparelho da mesma rede.
-
-## Conferir
+Before a pull request:
 
 ```bash
 npm run lint && npm run typecheck && npm test && npm run test:rules && npm run build
-npm run test:e2e       # três pessoas de mentira, num navegador de verdade
+npm run test:e2e       # three pretend people in a real browser
 ```
 
-## Como é por dentro
+## How it was made
 
-| Pasta | O que tem |
+Next.js exported as a static site, on Firebase Hosting, with the Realtime Database carrying who did what.
+
+| Folder | What is in it |
 | --- | --- |
-| `src/sync` | O computador dividido: janelas, pessoas, conversa, conexão. `Backend` tem duas versões, a memória deste navegador e o Firebase. |
-| `src/desktop` | Regras puras das janelas e dos ícones, com testes. |
-| `src/shell` | Tela: ligar, entrar, área de trabalho, barra, menu iniciar. |
-| `src/programs` | Um arquivo por programa. |
-| `src/art` | Escolhe entre a arte original (`public/xp`) e a própria (`src/art/own`). |
-| `database.rules.json` | O que cada pessoa pode ler e gravar no banco. |
+| `src/sync` | The shared computer: windows, people, chat, connection. `Backend` has two versions, this browser's memory and Firebase. |
+| `src/desktop` | The rules of windows and icons, as pure functions with tests. |
+| `src/shell` | The screen: boot, logon, desktop, taskbar, Start menu. |
+| `src/programs` | One file per program. |
+| `src/art` | Chooses between the original art (`public/xp`) and a redrawn one (`src/art/own`). |
+| `database.rules.json` | What each person may read and write. |
 
-- [Criar um programa novo](docs/criar-programa.md)
-- [Publicar](docs/publicar.md)
-- [Arte original e própria](docs/arte.md)
-- [Plano](docs/plano.md)
-- [Créditos](CREDITS.md)
+The guides are in Portuguese: [making a new program](docs/criar-programa.md), [publishing](docs/publicar.md), [the art](docs/arte.md), [the plan](docs/plano.md).
 
-Homenagem de fã, sem ligação com a Microsoft, sem anúncio e sem doação. A licença deste repositório não vale para os arquivos de `public/xp`.
+## License and credits
+
+The code is [Apache 2.0](LICENSE). The license does not cover the files in `public/xp`: Windows, and the icons, sounds and wallpapers of Windows XP, belong to Microsoft. This is a fan tribute with no connection to Microsoft, no ads and no donations. [Credits](CREDITS.md).
